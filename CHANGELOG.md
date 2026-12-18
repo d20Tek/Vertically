@@ -5,6 +5,18 @@ All notable changes to D20Tek.Vertically are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.7]
+
+### Changed
+
+- Updated Microsoft ASP.NET Core, Entity Framework Core, and Extensions dependencies from 10.0.15
+  to 10.0.16.
+
+### Security
+
+- Checked the reported `Microsoft.Extensions.Validation` security concern against resolved dependencies;
+  the package is not present in the project graphs and NuGet reported no vulnerable packages.
+
 ## [0.9.6]
 
 ### Changed
