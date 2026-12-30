@@ -106,4 +106,29 @@ public sealed class ScanParityTests
         // Assert
         Assert.IsTrue(result.IsSuccess);
     }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "generated method")]
+    [DataRow(false, DisplayName = "scan")]
+    public async Task PartialFeature_PrivateHandlerAndValidator_AreRegisteredAndRun(bool useGeneratedMethod)
+    {
+        // Arrange
+        var services = new ServiceCollection();
+        services.AddVertically(b =>
+        {
+            if (useGeneratedMethod) b.AddParitySlices();
+            else Registrations.Scan(b, TestAssembly);
+        });
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var result = await scope.ServiceProvider
+            .GetRequiredService<ICommandHandler<ArchiveWidget.Command, bool>>()
+            .HandleAsync(new ArchiveWidget.Command(Guid.NewGuid()));
+
+        // Assert
+        Assert.IsTrue(result.IsSuccess);
+        Assert.HasCount(1, scope.ServiceProvider.GetServices<IValidator<ArchiveWidget.Command>>());
+    }
 }

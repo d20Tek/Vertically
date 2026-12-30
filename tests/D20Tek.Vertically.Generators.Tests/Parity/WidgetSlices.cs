@@ -121,3 +121,21 @@ public struct WidgetDefaults
             Task.FromResult(Result<int>.Success(0));
     }
 }
+
+/// <summary>Partial feature: the generator writes <c>Register</c>, so its handler and validator can be private.</summary>
+[ExcludeFromCodeCoverage]
+public sealed partial class ArchiveWidget : IFeature
+{
+    public sealed record Command(Guid Id) : ICommand<bool>;
+
+    private sealed class Validator : IValidator<Command>
+    {
+        public ValidationErrors Validate(Command input) => ValidationErrors.Create();
+    }
+
+    private sealed class Handler : ICommandHandler<Command, bool>
+    {
+        public Task<Result<bool>> HandleAsync(Command command, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<bool>.Success(true));
+    }
+}

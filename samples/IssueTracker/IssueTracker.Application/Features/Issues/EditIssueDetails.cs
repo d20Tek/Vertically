@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 
@@ -12,12 +11,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// shape (reusing <see cref="CreateIssue"/>'s length rules), verifies the issue exists, and delegates
 /// the changes to the aggregate via <see cref="Issue.Rename"/> and <see cref="Issue.UpdateDescription"/>.
 /// </summary>
-public sealed class EditIssueDetails : IFeature
+public sealed partial class EditIssueDetails : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler, Command, IssueResponse>()
-                        .AddValidator<Validator>();
-
     /// <summary>Request to update <paramref name="IssueId"/>'s title and description.</summary>
     public sealed record Command(Guid IssueId, string Title, string? Description) : ICommand<IssueResponse>;
 

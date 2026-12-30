@@ -32,6 +32,13 @@ validator, and handler - for example
 [`CreateUser`](IssueTracker.Application/Features/Users/CreateUser.cs). Handlers depend only on the
 `IIssueDbContext` abstraction, so they are host- and provider-agnostic.
 
+Most features are declared `partial` and have no `Register` method: the `D20Tek.Vertically.Generators`
+source generator writes it at compile time, registering every handler and validator nested in the
+feature. [`CreateIssue`](IssueTracker.Application/Features/Issues/CreateIssue.cs) keeps a hand-written
+`Register` because it also adds a per-handler behavior (`ForCommand<Command>().AddTiming()`); the
+generator leaves features with their own `Register` alone. Both kinds work with every registration path
+below, scanning included.
+
 Every host composes the app the same way, splitting **registration** (owned by Application) from
 **behavior policy** (owned by the host):
 

@@ -8,7 +8,8 @@ namespace D20Tek.Vertically.Generators;
 
 /// <summary>
 /// Implements <c>[RegisterSlices]</c> partial methods with typed, reflection-free calls that
-/// register the project's features, handlers, and validators.
+/// register the project's features, handlers, and validators, and writes the <c>Register</c>
+/// method of partial features that don't declare one.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerticallyGenerator : IIncrementalGenerator
@@ -19,6 +20,7 @@ public sealed class VerticallyGenerator : IIncrementalGenerator
         public const string SliceTypes = nameof(SliceTypes);
         public const string AllSliceTypes = nameof(AllSliceTypes);
         public const string SlicesMethods = nameof(SlicesMethods);
+        public const string FeatureBodies = nameof(FeatureBodies);
     }
 
     /// <inheritdoc />
@@ -52,5 +54,17 @@ public sealed class VerticallyGenerator : IIncrementalGenerator
             slicesMethods.Combine(allSliceTypes),
             static (productionContext, input) =>
                 productionContext.AddSource(input.Left.HintName, SlicesMethodEmitter.Emit(input.Left, input.Right)));
+
+        var featureBodies = context.SyntaxProvider
+            .CreateSyntaxProvider(
+                static (node, _) => FeatureBodyDiscovery.IsCandidate(node),
+                static (syntaxContext, cancellationToken) => FeatureBodyDiscovery.Describe(syntaxContext, cancellationToken))
+            .Where(static body => body is not null)
+            .Select(static (body, _) => body!)
+            .WithTrackingName(TrackingNames.FeatureBodies);
+
+        context.RegisterSourceOutput(
+            featureBodies,
+            static (productionContext, body) => productionContext.AddSource(body.HintName, FeatureBodyEmitter.Emit(body)));
     }
 }

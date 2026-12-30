@@ -96,6 +96,29 @@ internal static class Sources
         }
         """;
 
+    /// <summary>A partial feature with private nested types, so the generator writes its <c>Register</c>.</summary>
+    public const string PartialFeature =
+        """
+        namespace App.Archive
+        {
+            public sealed partial class ArchiveIssue : IFeature
+            {
+                public sealed record Command(int Id) : ICommand<bool>;
+
+                private sealed class Validator : IValidator<Command>
+                {
+                    public ValidationErrors Validate(Command input) => ValidationErrors.Create();
+                }
+
+                private sealed class Handler : ICommandHandler<Command, bool>
+                {
+                    public Task<Result<bool>> HandleAsync(Command command, CancellationToken cancellationToken = default) =>
+                        Task.FromResult(Result<bool>.Success(command.Id > 0));
+                }
+            }
+        }
+        """;
+
     /// <summary>A command handler body that does nothing useful, for brevity in snippets.</summary>
     public static string CommandHandler(string name, string command, string result, string modifiers = "public sealed") =>
         $$"""

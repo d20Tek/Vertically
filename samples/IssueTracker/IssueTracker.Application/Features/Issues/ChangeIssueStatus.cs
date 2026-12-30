@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 
@@ -11,12 +10,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// Vertical slice that transitions an <see cref="Issue"/> to a new <see cref="IssueStatus"/>. Validates
 /// the request shape, verifies the issue exists, and delegates the legal-transition rule to the aggregate.
 /// </summary>
-public sealed class ChangeIssueStatus : IFeature
+public sealed partial class ChangeIssueStatus : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler, Command, IssueResponse>()
-                        .AddValidator<Validator>();
-
     /// <summary>Request to transition <paramref name="IssueId"/> to <paramref name="Status"/>.</summary>
     public sealed record Command(Guid IssueId, IssueStatus Status) : ICommand<IssueResponse>;
 

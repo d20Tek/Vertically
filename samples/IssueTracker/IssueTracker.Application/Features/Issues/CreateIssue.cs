@@ -13,15 +13,25 @@ namespace IssueTracker.Application.Features.Issues;
 /// into a single self-registering unit. Input is validated by <see cref="Validator"/> before the
 /// handler runs, so the domain factory can assume valid input.
 /// </summary>
+/// <remarks>
+/// Unlike the other features, this one writes its own <see cref="Register"/> because it adds a
+/// per-handler behavior on top of the host's pipeline. The source generator leaves a feature with a
+/// hand-written <c>Register</c> alone; the other features are <c>partial</c> and get theirs generated.
+/// </remarks>
 public sealed class CreateIssue : IFeature
 {
     public const int MaxTitleLength = 200;
 
     public const int MaxDescriptionLength = 4000;
 
-    public void Register(IVerticallyBuilder builder) =>
+    public void Register(IVerticallyBuilder builder)
+    {
         builder.Handlers.AddCommandHandler<Handler, Command, IssueResponse>()
                         .AddValidator<Validator>();
+
+        // Issue creation does the most work (key generation and a uniqueness check), so time it.
+        builder.ForCommand<Command>().AddTiming();
+    }
 
     /// <summary>Request to create a new issue. When <see cref="Key"/> is null, one is auto-generated.</summary>
     public sealed record Command(string Title, string? Description, IssuePriority Priority, string? Key = null)

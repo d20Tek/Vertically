@@ -8,13 +8,14 @@ public sealed class GeneratorCachingTests
         VerticallyGenerator.TrackingNames.SliceTypes,
         VerticallyGenerator.TrackingNames.AllSliceTypes,
         VerticallyGenerator.TrackingNames.SlicesMethods,
+        VerticallyGenerator.TrackingNames.FeatureBodies,
     ];
 
     [TestMethod]
     public void EditHandlerMethodBody_EveryStepIsCachedOrUnchanged()
     {
         // Arrange
-        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices]);
+        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices, Sources.PartialFeature]);
         var edited = ReplaceTree(compilation, 2, text => text.Replace(
             "Result<string>.Success(command.Title)",
             "Result<string>.Success(command.Title + \"!\")"));
@@ -27,10 +28,24 @@ public sealed class GeneratorCachingTests
     }
 
     [TestMethod]
+    public void EditPartialFeatureHandlerBody_EveryStepIsCachedOrUnchanged()
+    {
+        // Arrange
+        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices, Sources.PartialFeature]);
+        var edited = ReplaceTree(compilation, 3, text => text.Replace("command.Id > 0", "command.Id >= 0"));
+
+        // Act
+        var result = RunTwice(compilation, edited);
+
+        // Assert
+        AssertAllCachedOrUnchanged(result);
+    }
+
+    [TestMethod]
     public void AddUnrelatedFile_EveryStepIsCachedOrUnchanged()
     {
         // Arrange
-        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices]);
+        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices, Sources.PartialFeature]);
         var edited = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(
             "namespace App { public sealed class Unrelated { public int Value { get; set; } } }",
             GeneratorHarness.ParseOptions));
@@ -46,7 +61,7 @@ public sealed class GeneratorCachingTests
     public void ChangeHandlerResultType_RegeneratesOutput()
     {
         // Arrange - the control case, so a pass above means the cache really is in use.
-        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices]);
+        var compilation = GeneratorHarness.CreateCompilation([Sources.AppSlices, Sources.MixedSlices, Sources.PartialFeature]);
         var edited = ReplaceTree(compilation, 2, text => text
             .Replace("IQuery<string>", "IQuery<long>")
             .Replace("IQueryHandler<RecordQuery, string>", "IQueryHandler<RecordQuery, long>")
@@ -63,7 +78,8 @@ public sealed class GeneratorCachingTests
         Assert.Contains(
             o => o.Reason == IncrementalStepRunReason.Modified,
             result.TrackedOutputSteps.SelectMany(s => s.Value).SelectMany(s => s.Outputs));
-        Assert.Contains("global::App.Reports.RecordQuery, long>", result.GeneratedSources.Single().SourceText.ToString());
+        var slicesMethod = result.GeneratedSources.Single(s => s.HintName == "App.AppSlices.AddAppSlices.g.cs");
+        Assert.Contains("global::App.Reports.RecordQuery, long>", slicesMethod.SourceText.ToString());
     }
 
     private static CSharpCompilation ReplaceTree(CSharpCompilation compilation, int index, Func<string, string> edit)

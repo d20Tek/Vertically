@@ -30,31 +30,42 @@ internal static class VerticallySymbols
         type.AllInterfaces.Any(static i => IsCoreType(i, "IValidator`1") || IsCoreType(i, "IAsyncValidator`1"));
 
     /// <summary>A non-abstract, non-static class with no type parameters on it or any containing type.</summary>
-    public static bool IsConcreteClass(INamedTypeSymbol type)
-    {
-        if (type.TypeKind != TypeKind.Class || type.IsAbstract || type.IsStatic) return false;
+    public static bool IsConcreteClass(INamedTypeSymbol type) =>
+        IsInstantiableClass(type) && !TypeDeclarations.IsInGenericContext(type);
 
-        for (var current = type; current is not null; current = current.ContainingType)
-        {
-            if (current.TypeParameters.Length > 0) return false;
-        }
-
-        return true;
-    }
+    /// <summary>A non-abstract, non-static class. Its containing types may be generic.</summary>
+    public static bool IsInstantiableClass(INamedTypeSymbol type) =>
+        type is { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false };
 
     /// <summary>The type, or a type that contains it, is marked <c>[ExcludeFromRegistration]</c>.</summary>
     public static bool IsExcluded(INamedTypeSymbol type)
     {
         for (var current = type; current is not null; current = current.ContainingType)
         {
-            foreach (var attribute in current.GetAttributes())
-            {
-                if (IsCoreType(attribute.AttributeClass, "ExcludeFromRegistrationAttribute")) return true;
-            }
+            if (HasExcludeAttribute(current)) return true;
         }
 
         return false;
     }
+
+    /// <summary>The type itself is marked <c>[ExcludeFromRegistration]</c>.</summary>
+    public static bool HasExcludeAttribute(INamedTypeSymbol type) =>
+        type.GetAttributes().Any(static a => IsCoreType(a.AttributeClass, "ExcludeFromRegistrationAttribute"));
+
+    /// <summary>The type, or a type that contains it, is marked <see cref="ObsoleteAttribute"/>.</summary>
+    public static bool IsInObsoleteContext(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (IsObsolete(current)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The type itself is marked <see cref="ObsoleteAttribute"/>.</summary>
+    public static bool IsObsolete(INamedTypeSymbol type) =>
+        type.GetAttributes().Any(static a => IsInNamespace(a.AttributeClass, "ObsoleteAttribute", "System"));
 
     /// <summary>
     /// The type can be referenced from generated code in another class of the same assembly without
@@ -89,9 +100,6 @@ internal static class VerticallySymbols
 
         return true;
     }
-
-    private static bool IsObsolete(INamedTypeSymbol type) =>
-        type.GetAttributes().Any(static a => IsInNamespace(a.AttributeClass, "ObsoleteAttribute", "System"));
 
     private static bool IsInNamespace(ITypeSymbol? type, string metadataName, params string[] namespaceParts)
     {
