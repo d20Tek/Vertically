@@ -1,0 +1,130 @@
+using System.Runtime.CompilerServices;
+
+namespace D20Tek.Vertically.Generators.Tests.Infrastructure;
+
+/// <summary>Builds in-memory compilations, runs the generator over them, and checks the result.</summary>
+[ExcludeFromCodeCoverage]
+internal static class GeneratorHarness
+{
+    private const string SharedUsings =
+        """
+        global using System;
+        global using System.Collections.Generic;
+        global using System.Threading;
+        global using System.Threading.Tasks;
+        global using D20Tek.Functional;
+        global using D20Tek.Vertically;
+        global using D20Tek.Vertically.Registration;
+        """;
+
+    private static readonly Lazy<MetadataReference[]> References = new(LoadReferences);
+
+    public static CSharpParseOptions ParseOptions { get; } = new(LanguageVersion.Latest);
+
+    public static CSharpCompilation CreateCompilation(
+        IEnumerable<string> sources,
+        NullableContextOptions nullable = NullableContextOptions.Enable) =>
+        CSharpCompilation.Create(
+            "GeneratorInput",
+            [CSharpSyntaxTree.ParseText(SharedUsings, ParseOptions, "GlobalUsings.cs"),
+             .. sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, ParseOptions, $"Source{index}.cs"))],
+            References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: nullable));
+
+    public static GeneratorDriver CreateDriver(bool trackSteps = false) =>
+        CSharpGeneratorDriver.Create(
+            [new VerticallyGenerator().AsSourceGenerator()],
+            parseOptions: ParseOptions,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackSteps));
+
+    /// <summary>Runs the generator and returns the generated files and the updated compilation.</summary>
+    public static GeneratorOutput Run(params string[] sources) =>
+        Run(CreateCompilation(sources));
+
+    public static GeneratorOutput Run(CSharpCompilation compilation)
+    {
+        CreateDriver()
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generatorDiagnostics);
+        Assert.IsEmpty(generatorDiagnostics, "The generator reported diagnostics.");
+
+        var generated = output.SyntaxTrees
+            .Skip(compilation.SyntaxTrees.Length)
+            .ToDictionary(t => Path.GetFileName(t.FilePath), t => t.GetText().ToString());
+        return new GeneratorOutput(generated, output);
+    }
+
+    /// <summary>Asserts the compilation, including generated code, has no warnings or errors.</summary>
+    public static void AssertCompilesCleanly(Compilation compilation)
+    {
+        var problems = compilation.GetDiagnostics()
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString())
+            .ToArray();
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    /// <summary>
+    /// Asserts the generated files have no warnings or errors, for inputs whose own code is
+    /// expected to warn (for example, code that uses an obsolete type).
+    /// </summary>
+    public static void AssertGeneratedCodeCompilesCleanly(Compilation compilation)
+    {
+        var problems = compilation.GetDiagnostics()
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning &&
+                        d.Location.SourceTree?.FilePath.EndsWith(".g.cs", StringComparison.Ordinal) == true)
+            .Select(d => d.ToString())
+            .ToArray();
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    /// <summary>Emits the compilation and loads it, so tests can run generated code.</summary>
+    public static Assembly LoadAssembly(Compilation compilation)
+    {
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+        return Assembly.Load(stream.ToArray());
+    }
+
+    /// <summary>
+    /// Compares generated text with a checked-in snapshot under <c>Snapshots/</c>. A missing snapshot,
+    /// or <c>VERTICALLY_UPDATE_SNAPSHOTS=1</c>, writes the file for review; a missing one also fails.
+    /// </summary>
+    public static void VerifySnapshot(string actual, string snapshotName, [CallerFilePath] string callerPath = "")
+    {
+        var path = Path.Combine(Path.GetDirectoryName(callerPath)!, "Snapshots", snapshotName + ".g.cs");
+        var normalized = NormalizeVersion(actual).ReplaceLineEndings("\n");
+        var exists = File.Exists(path);
+
+        if (!exists || Environment.GetEnvironmentVariable("VERTICALLY_UPDATE_SNAPSHOTS") == "1")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, normalized);
+            Assert.IsTrue(exists, $"Snapshot '{snapshotName}' was created at {path}. Review it and run the tests again.");
+            return;
+        }
+
+        Assert.AreEqual(File.ReadAllText(path).ReplaceLineEndings("\n"), normalized);
+    }
+
+    // The release build stamps the generator version into the output, so snapshots use a placeholder.
+    private static string NormalizeVersion(string text) =>
+        text.Replace(
+            $"\"D20Tek.Vertically.Generators\", \"{typeof(VerticallyGenerator).Assembly.GetName().Version}\"",
+            "\"D20Tek.Vertically.Generators\", \"{version}\"");
+
+    private static MetadataReference[] LoadReferences()
+    {
+        var testAssembly = Path.GetFileName(typeof(GeneratorHarness).Assembly.Location);
+        return [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path => !string.Equals(Path.GetFileName(path), testAssembly, StringComparison.OrdinalIgnoreCase))
+            .Select(path => MetadataReference.CreateFromFile(path))];
+    }
+}
+
+/// <summary>Generated files keyed by hint name, and the compilation that includes them.</summary>
+internal sealed record GeneratorOutput(IReadOnlyDictionary<string, string> Files, Compilation Compilation)
+{
+    public string Single() => Files.Values.Single();
+}

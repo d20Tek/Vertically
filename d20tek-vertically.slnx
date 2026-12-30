@@ -19,9 +19,11 @@
     <Project Path="samples/IssueTracker/IssueTracker.WebAot/IssueTracker.WebAot.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/D20Tek.Vertically.Generators/D20Tek.Vertically.Generators.csproj" />
     <Project Path="src/D20Tek.Vertically/D20Tek.Vertically.csproj" Id="0e541134-1dc7-4085-bc2a-3ce91b77a75d" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/D20Tek.Vertically.Generators.Tests/D20Tek.Vertically.Generators.Tests.csproj" />
     <Project Path="tests/D20Tek.Vertically.Tests/D20Tek.Vertically.Tests.csproj" />
   </Folder>
 </Solution>
