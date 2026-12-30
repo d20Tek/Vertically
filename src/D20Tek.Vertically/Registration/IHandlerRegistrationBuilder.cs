@@ -91,7 +91,9 @@ public interface IHandlerRegistrationBuilder
 	/// Creates the feature with its parameterless constructor and runs its
 	/// <see cref="IFeature.Register"/> method. Registrations made inside it are tagged with
 	/// <see cref="RegistrationSource.Feature"/>. This method is trim- and AOT-compatible when the
-	/// feature itself uses the typed registration APIs.
+	/// feature itself uses the typed registration APIs. Each feature type runs at most once per
+	/// <c>AddVertically</c> call, whether it is added explicitly or found by assembly scanning;
+	/// later requests for the same feature type are ignored.
 	/// </summary>
 	/// <typeparam name="TFeature">The feature type.</typeparam>
 	IHandlerRegistrationBuilder AddFeature<TFeature>()
@@ -100,7 +102,8 @@ public interface IHandlerRegistrationBuilder
 	/// <summary>
 	/// Scans the given assembly, discovering <see cref="IFeature"/> implementers first (running
 	/// their registration), then registering any remaining handlers and validators found.
-	/// Not trim- or AOT-compatible; use <see cref="AddFeature{TFeature}"/> and the typed
+	/// Types marked with <see cref="ExcludeFromRegistrationAttribute"/>, and types nested inside
+	/// them, are skipped. Not trim- or AOT-compatible; use <see cref="AddFeature{TFeature}"/> and the typed
 	/// registration methods instead in trimmed or native AOT apps.
 	/// </summary>
 	/// <param name="assembly">The assembly to scan.</param>
