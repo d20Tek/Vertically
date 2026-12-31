@@ -10,7 +10,9 @@ namespace D20Tek.Vertically.Generators;
 /// Implements <c>[RegisterSlices]</c> partial methods with typed, reflection-free calls that
 /// register the project's features, handlers, and validators, writes the <c>Register</c>
 /// method of partial features that don't declare one, and implements <c>[RegisterBehavior]</c>
-/// methods with a map of the behavior closed over each request.
+/// methods with a map of the behavior closed over each request. Each output exists only for its own
+/// opt-in signal (one of those methods, or a partial feature), so a project with none gets nothing,
+/// and the slice types are never described unless a <c>[RegisterSlices]</c> method asks for them.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerticallyGenerator : IIncrementalGenerator

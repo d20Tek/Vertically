@@ -1,0 +1,108 @@
+# D20Tek.Vertically — v1 Release Plan
+
+> Status: Planning. Lists the work that must land before 1.0.
+> Scope: Changes to public shape (packages, interfaces, attributes) that would be breaking after 1.0.
+> Each required feature gets a design pass before it's built.
+
+---
+
+## Required for v1
+
+### 1. Bundle the generator into the core package
+
+#### Status
+Proposed. Not started.
+
+#### Motivation
+`D20Tek.Vertically.Generators` ships as its own package (source generator design, section 3.7). That has three
+costs:
+
+- **Version skew.** Generated code calls `GeneratedRegistrations` and `GeneratedBehaviorMap`, which are public only
+  so generated code can reach them. "Same version as core" is a convention, so nothing stops Generators 1.2 from
+  being paired with core 1.0 and emitting calls that don't exist.
+- **Every project needs its own reference.** NuGet doesn't pass analyzers through project references, so each
+  project that declares slices needs a `PackageReference` to the generator.
+- **Two installs for the path the docs show first.** Generated registration is the recommended path, but it's the
+  only one that needs a second package.
+
+Section 3.7 kept the packages apart because bundling would switch the analyzer on for every core user, and several
+VERT rules (duplicate handlers, unhandled requests, no feature constructor, hand-written `Register` checks) are
+warnings that would fail `TreatWarningsAsErrors` builds in projects that never asked for them. Gating both the
+generator and the analyzer on an explicit opt-in removes that objection. System.Text.Json, the logging generator,
+and CommunityToolkit.Mvvm bundle their generators for the same reasons, and their diagnostics fire only on code
+that uses their attributes.
+
+#### Decision
+- Ship the generator and analyzer assembly inside `D20Tek.Vertically` under `analyzers/dotnet/cs`.
+- **Opt-in gate:** the generator emits nothing, and the analyzer reports nothing, unless the compilation opts in.
+  A compilation opts in when it has any of:
+  - a method with `[RegisterSlices]`;
+  - a method with `[RegisterBehavior]`;
+  - a `partial` feature that doesn't declare `Register`. Such a type is already an explicit request for a
+    generated `Register`, and today it doesn't compile without the generator, so counting it can't change a
+    project that builds now.
+- **VERT010 is exempt from the gate.** It suggests a generated alternative to reflection-based registration, so it
+  only makes sense in projects that haven't opted in. It stays an Info diagnostic, which never fails a build.
+- Stop publishing `D20Tek.Vertically.Generators`. It is already deprecated on NuGet, marked before anyone used it,
+  so it needs no forwarding release or migration path.
+
+#### Design notes
+- **Generator gate.** No combined gate is needed: each output already exists only for its own signal. A
+  `[RegisterSlices]` method writes its method, a `[RegisterBehavior]` method writes its map, and a partial feature
+  with no `Register` writes that `Register`. The slice types are combined into the `[RegisterSlices]` output only,
+  and with no such method the driver never asks for them, so a project that hasn't opted in runs the syntax filters
+  and does no semantic work. Step 1 locks this in with tests instead of adding a boolean gate.
+- **Analyzer gate.** The analyzer runs on the compilation that already includes generator output, so opting in is
+  visible to it: an attributed method, or a feature whose `Register` carries the generator's
+  `[GeneratedCode("D20Tek.Vertically.Generators", ...)]` attribute. That can't be known cheaply at compilation
+  start, because the signals can be on any type. Instead, buffer every diagnostic other than VERT010 in
+  `ProjectSlices` (most rules already report from the compilation-end action) and report the buffer at compilation
+  end only if an opt-in signal was seen. The per-type rule (no feature constructor), the hand-written `Register`
+  checks and VERT007 currently report immediately and move into the buffer. Measure the extra cost on IssueTracker.
+- **Packing.** Core is multi-targeted; the analyzer is `netstandard2.0`. Reference the generator project from
+  core with `ReferenceOutputAssembly="false"` and pack its DLL once into `analyzers/dotnet/cs`, not per target
+  framework. Keep the `Microsoft.CodeAnalysis.CSharp` 4.12.0 pin. Any SDK that builds `net9.0` can load it.
+- **Transitive flow.** Package analyzers flow through project references, so every project above one that
+  references core also runs the generator. The gate keeps those projects silent unless they opt in themselves.
+- **Packaging checks to repeat** (source generator design, step 5): pack, install from a local feed into a new
+  project on the .NET 9 and .NET 10 SDKs, and confirm:
+  - with no opt-in signal: no generated file and no VERT diagnostic except VERT010 on reflection-based calls;
+  - with each of the three opt-in signals on its own: generated output and the full rule set.
+  Check Visual Studio too.
+- **Generator project.** `src/D20Tek.Vertically.Generators` stays as the analyzer's source project, but it is no
+  longer packed: set `IsPackable` to false and drop its package metadata and package README. The release workflow
+  then produces only `D20Tek.Vertically`, with no workflow change, since its `D20Tek.*.nupkg` glob matches one
+  package.
+
+#### Open questions
+- **Opt-out.** Should an MSBuild property (for example `<VerticallyGenerators>false</VerticallyGenerators>`) turn
+  the analyzer off even in projects that opt in? Probably not needed at first; `.editorconfig` severity settings
+  already cover single rules.
+
+#### Implementation steps
+1. Add the opt-in gate to the generator, with output, caching and parity tests for each opt-in signal and for a
+   compilation with none.
+   **Result:** the generator was already gated by construction (see Design notes), so the only source change is
+   its class comment. `GeneratorOptInTests` checks that a project with slices, a behavior, a partial handler, a
+   partial feature with its own `Register` and reflection-based registration gets no files, and that each signal
+   added alone yields only its own file. Two caching tests check that a project without a signal describes nothing
+   on an edit, and that adding a `[RegisterSlices]` method turns output on. Parity tests were unaffected: their
+   inputs all opt in. 372 tests pass; the generator assembly is at 100% line and branch coverage.
+2. Add the gate to the analyzer by buffering diagnostics until compilation end. Give each rule a negative test (no
+   opt-in signal, no diagnostic) and keep its positive test. Give VERT010 a test that it still fires without one.
+3. Pack the generator into the core package, and stop packing the generator project.
+4. Repeat the packaging checks above.
+5. Update the samples and tests that reference the generator as an analyzer project.
+6. Update `README.md`, `docs/source-generation.md`, `docs/getting-started-detailed.md`, the core package
+   description and `CHANGELOG.md`. Remove the instructions to install the generator package.
+7. Update `CLAUDE.md`, and add a note to the source generator design (section 3.7 and the decision log) that this
+   plan supersedes it.
+
+#### Source references
+- Separate-package decision: `.plans/source-generator-design.md`, section 3.7
+- Generator pipeline: `src/D20Tek.Vertically.Generators/VerticallyGenerator.cs`
+- Analyzer entry point: `src/D20Tek.Vertically.Generators/SliceAnalyzer.cs`
+- Always-on rules: `src/D20Tek.Vertically.Generators/Analysis/ProjectSlices.cs`,
+  `HandWrittenRegisterAnalysis.cs`, `ReflectionRegistrationAnalysis.cs`
+- Packing: `src/D20Tek.Vertically/D20Tek.Vertically.csproj`,
+  `src/D20Tek.Vertically.Generators/D20Tek.Vertically.Generators.csproj`, `.github/workflows/nuget-release.yml`

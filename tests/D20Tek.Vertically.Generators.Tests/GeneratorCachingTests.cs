@@ -59,6 +59,39 @@ public sealed class GeneratorCachingTests
     }
 
     [TestMethod]
+    [ExcludeFromCodeCoverage]
+    public void NotOptedIn_EditHandlerMethodBody_NoStepDescribesAnything()
+    {
+        // Arrange
+        var compilation = GeneratorHarness.CreateCompilation([Sources.MixedSlices]);
+        var edited = ReplaceTree(compilation, 1, text => text.Replace(
+            "Result<string>.Success(command.Title)",
+            "Result<string>.Success(command.Title + \"!\")"));
+
+        // Act
+        var result = RunTwice(compilation, edited);
+
+        // Assert - with no [RegisterSlices] method, the driver never asks for the slice types, so a
+        // project that hasn't opted in pays for the syntax filters only.
+        Assert.IsEmpty(result.TrackedSteps.SelectMany(s => s.Value).SelectMany(s => s.Outputs));
+        Assert.IsEmpty(result.GeneratedSources);
+    }
+
+    [TestMethod]
+    public void NotOptedIn_AddRegisterSlicesMethod_EmitsOutput()
+    {
+        // Arrange
+        var compilation = GeneratorHarness.CreateCompilation([Sources.MixedSlices]);
+        var edited = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(Sources.AppSlices, GeneratorHarness.ParseOptions));
+
+        // Act
+        var result = RunTwice(compilation, edited);
+
+        // Assert
+        Assert.AreEqual("App.AppSlices.AddAppSlices.g.cs", result.GeneratedSources.Single().HintName);
+    }
+
+    [TestMethod]
     public void ChangeHandlerResultType_RegeneratesOutput()
     {
         // Arrange - the control case, so a pass above means the cache really is in use.
