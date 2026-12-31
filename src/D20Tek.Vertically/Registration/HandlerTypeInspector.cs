@@ -102,6 +102,19 @@ internal static class HandlerTypeInspector
 	public static bool IsConcreteClass(Type type) =>
 		type is { IsClass: true, IsAbstract: false } && !type.ContainsGenericParameters;
 
+	public static bool IsExcludedFromRegistration(Type type)
+	{
+		for (Type? current = type; current is not null; current = current.DeclaringType)
+		{
+			if (current.IsDefined(typeof(ExcludeFromRegistrationAttribute), inherit: false))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public static bool IsNestedInside(Type type, IReadOnlySet<Type> declaringTypes)
 	{
 		for (var current = type.DeclaringType; current is not null; current = current.DeclaringType)

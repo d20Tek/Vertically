@@ -15,6 +15,7 @@ See the [API Reference hub](api-reference.md) for the other reference documents.
 - [HandlerRegistrationInfo](#handlerregistrationinfo)
 - [ValidatorRegistrationInfo](#validatorregistrationinfo)
 - [VerticallyDiagnostics](#verticallydiagnostics)
+- [GeneratedRegistrations](#generatedregistrations)
 
 ## DI Registration Methods
 
@@ -49,8 +50,8 @@ Fluent sub-builder for registering handlers and validators, either explicitly by
 | `AddQueryHandler<THandler>()` | `THandler : class` | Registers a specific query handler implementing `IQueryHandler<TQuery, TResult>`, discovering its types with reflection. Annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. |
 | `AddQueryHandler<THandler, TQuery, TResult>()` | `THandler : class, IQueryHandler<TQuery, TResult>` | Registers a query handler with its types known at compile time. Trim- and AOT-compatible. |
 | `AddValidator<TValidator>()` | `TValidator : class` | Registers a specific validator implementing `IValidator<T>` or `IAsyncValidator<T>`. Trim- and AOT-compatible. |
-| `AddFeature<TFeature>()` | `TFeature : IFeature, new()` | Creates the feature and runs its `Register` method. Registrations made inside it are tagged `RegistrationSource.Feature`. Trim- and AOT-compatible when the feature uses the typed APIs. |
-| `RegisterFromAssembly(Assembly assembly)` | - | Scans the given assembly, discovering `IFeature` implementers first (running their registration), then registering any remaining handlers and validators found. Annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. |
+| `AddFeature<TFeature>()` | `TFeature : IFeature, new()` | Creates the feature and runs its `Register` method. Each feature type runs once per `AddVertically` call, so adding it again, or through a scan or generated method as well, is ignored. Registrations made inside it are tagged `RegistrationSource.Feature`. Trim- and AOT-compatible when the feature uses the typed APIs. |
+| `RegisterFromAssembly(Assembly assembly)` | - | Scans the given assembly, discovering `IFeature` implementers first (running their registration), then registering any remaining handlers and validators found. Types marked `[ExcludeFromRegistration]`, and types nested in them, are skipped. A generated `[RegisterSlices]` method registers the same slices without reflection. Annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. |
 | `RegisterFromAssemblies(params Assembly[] assemblies)` | - | Scans multiple assemblies. See `RegisterFromAssembly`. Annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. |
 
 ## IBehaviorRegistrationBuilder
@@ -59,7 +60,7 @@ Fluent sub-builder for configuring global (all-handler) pipeline behaviors. Beha
 
 | Method | Description |
 |---|---|
-| `Add(Type openGenericBehaviorType)` | Adds a global custom behavior by its open generic type definition (for example `typeof(MyBehavior<,>)`). The type must implement `IPipelineBehavior<TRequest, TResult>`. Closed per handler with `MakeGenericType`, so it is annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. |
+| `Add(Type openGenericBehaviorType)` | Adds a global custom behavior by its open generic type definition (for example `typeof(MyBehavior<,>)`). The type must implement `IPipelineBehavior<TRequest, TResult>`. Closed per handler with `MakeGenericType`, so it is annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. A generated `[RegisterBehavior]` method adds the same behavior without reflection. |
 | `Add<TBehavior>()` | Adds a global custom behavior by its closed type (for example `MyBehavior<CreateOrder.Command, OrderResponse>`). Applied to every handler whose `IPipelineBehavior<TRequest, TResult>` it implements and skipped for others. Trim- and AOT-compatible. |
 | `AddLogging()` | Adds the built-in logging behavior (request name and outcome). |
 | `AddTiming()` | Adds the built-in timing behavior (elapsed time around the handler). |
@@ -90,7 +91,7 @@ Fluent scope for configuring behaviors on a single handler, opened via `ForComma
 | `Feature` | Registered via an `IFeature`'s `Register` call (phase 1 discovery). |
 | `Scan` | Discovered by the loose assembly scan (phase 2 discovery). |
 | `Manual` | Registered explicitly via `IHandlerRegistrationBuilder` (e.g. `AddCommandHandler<THandler>()`, `AddQueryHandler<THandler>()`, `AddValidator<TValidator>()`). |
-| `Generated` | Reserved for a future source-generated registration path. |
+| `Generated` | Registered by a method the `D20Tek.Vertically.Generators` source generator implemented, such as a `[RegisterSlices]` method. Registrations made by a feature that the method adds are tagged `Feature`. |
 
 ## HandlerRegistrationInfo
 
@@ -123,3 +124,14 @@ Fluent scope for configuring behaviors on a single handler, opened via `ForComma
 |---|---|---|
 | `PrintRegistrations(IVerticallyBuilder builder)` | `string` | Builds a formatted table of all collected handler and validator registrations, including the request/command type, the handler/validator implementation, and the `RegistrationSource` that produced each entry. Throws `ArgumentNullException` when `builder` is `null`. |
 | `PrintDuplicateRegistrations(IVerticallyBuilder builder)` | `string` | Scans the collected handler and validator registration attempts for overlap: the same service type registered more than once (e.g. once by a feature and again by the loose assembly scan). Throws `ArgumentNullException` when `builder` is `null`, and `ArgumentException` when `builder` is not the internal `VerticallyBuilder` implementation. |
+
+## GeneratedRegistrations
+
+`static class GeneratedRegistrations` and `sealed class GeneratedBehaviorMap` are the entry points that code emitted by the `D20Tek.Vertically.Generators` source generator calls. They are public only so generated code can reach them, and are hidden from IntelliSense with `[EditorBrowsable(EditorBrowsableState.Never)]`. Declare `[RegisterSlices]` and `[RegisterBehavior]` methods instead of calling them; see [Source Generation](source-generation.md).
+
+| Member | Description |
+|---|---|
+| `GeneratedRegistrations.Run(IHandlerRegistrationBuilder handlers, Action<IHandlerRegistrationBuilder> register)` | Runs generated registrations, tagging them `RegistrationSource.Generated`. Registrations made by features keep `Feature`. Throws `ArgumentNullException` for `null` arguments. |
+| `GeneratedRegistrations.AddBehavior(IBehaviorRegistrationBuilder behaviors, Type openGenericBehaviorType, Action<GeneratedBehaviorMap> configure)` | Adds an open generic behavior as a global behavior using a map of closed forms built at compile time. Calls for the same behavior merge, and the first fixes its position. A handler whose request has no entry makes `AddVertically` throw `InvalidOperationException`. Throws `ArgumentNullException` for `null` arguments and `ArgumentException` when `behaviors` is not the builder `AddVertically` supplies. |
+| `GeneratedBehaviorMap.Add<TBehavior, TRequest, TResult>()` | Applies the closed behavior to handlers of this request and result. |
+| `GeneratedBehaviorMap.Skip<TRequest, TResult>()` | Records that the behavior's constraints exclude this request and result, so the behavior is skipped for its handler. |

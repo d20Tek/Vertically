@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Vertically;
 using D20Tek.Vertically.Queries.Pagination;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +12,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// <see cref="PageOf{T}"/> of <see cref="IssueResponse"/>. Demonstrates the library's offset paging
 /// with provider-agnostic sort/filter trees resolved server-side via <see cref="IssueQueryTranslator"/>.
 /// </summary>
-public sealed class GetIssues : IFeature
+public sealed partial class GetIssues : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddQueryHandler<Handler, Query, PageOf<IssueResponse>>()
-                        .AddValidator<Validator>();
-
     /// <summary>Paged/sorted/filtered request for issues.</summary>
     public sealed record Query : SortedFilteredPagedRequest, IQuery<PageOf<IssueResponse>>;
 

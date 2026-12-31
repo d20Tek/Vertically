@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 
@@ -13,12 +12,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// supports host surfaces (such as the CLI) that identify issues by their human-readable key rather than
 /// their Guid.
 /// </summary>
-public sealed class GetIssueByKey : IFeature
+public sealed partial class GetIssueByKey : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddQueryHandler<Handler, Query, IssueResponse>()
-                        .AddValidator<Validator>();
-
     /// <summary>Request for the issue identified by <paramref name="Key"/>.</summary>
     public sealed record Query(string Key) : IQuery<IssueResponse>;
 

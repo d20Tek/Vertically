@@ -1,0 +1,9 @@
+global using D20Tek.Functional;
+global using D20Tek.Vertically.Generators.Tests.Infrastructure;
+global using D20Tek.Vertically.Registration;
+global using Microsoft.CodeAnalysis;
+global using Microsoft.CodeAnalysis.CSharp;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using System.Diagnostics.CodeAnalysis;
+global using System.Reflection;

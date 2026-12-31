@@ -10,6 +10,7 @@ See the [API Reference hub](api-reference.md) for the other reference documents.
 - [Handler Interfaces](#handler-interfaces)
 - [Validator Interfaces](#validator-interfaces)
 - [Feature Interface](#feature-interface)
+- [Registration Attributes](#registration-attributes)
 
 ## Request Interfaces
 
@@ -44,4 +45,14 @@ A feature bundles a slice's command or query, handler, validator, and any slice-
 
 | Interface | Member | Return Type | Description |
 |---|---|---|---|
-| `IFeature` | `Register(IVerticallyBuilder builder)` | `void` | Registers this feature's handlers, validators, behaviors, and services against the supplied builder. Because static classes cannot implement interfaces, a feature is a non-static class whose `Command`/`Handler`/`Validator` types may still be nested inside it. For AOT and trim safety, use explicit generic registration and avoid nested assembly scans. |
+| `IFeature` | `Register(IVerticallyBuilder builder)` | `void` | Registers this feature's handlers, validators, behaviors, and services against the supplied builder. Because static classes cannot implement interfaces, a feature is a non-static class whose `Command`/`Handler`/`Validator` types may still be nested inside it. For AOT and trim safety, use explicit generic registration and avoid nested assembly scans. With the `D20Tek.Vertically.Generators` package, a `partial` feature can leave out `Register` and the generator writes it; see [Source Generation](source-generation.md). |
+
+## Registration Attributes
+
+These attributes control discovery and source-generated registration. `[RegisterSlices]` and `[RegisterBehavior]` take effect only when the `D20Tek.Vertically.Generators` package is installed; without it, the methods they mark have no implementation and the build fails. See [Source Generation](source-generation.md) for the rules and diagnostics.
+
+| Attribute | Target | Members | Description |
+|---|---|---|---|
+| `RegisterSlicesAttribute` | Method | `string? Namespace { get; init; }` | Marks a static partial method that takes and returns `IVerticallyBuilder`. The generator implements it to register every feature, handler, and validator in the project, or only those in `Namespace` and the namespaces below it. |
+| `RegisterBehaviorAttribute` | Method | `Type OpenGenericBehaviorType { get; }` (constructor argument) | Marks a static partial method that takes and returns `IBehaviorRegistrationBuilder`. The generator implements it to add the open generic behavior as a global behavior, closed at build time for each request in the project. Requests the behavior's constraints exclude are skipped. |
+| `ExcludeFromRegistrationAttribute` | Class | - | Keeps a feature, handler, or validator, and every type nested in it, out of assembly scanning and generated registration. Explicit registration, such as `AddFeature<TFeature>()` or a call inside a feature's `Register`, still registers it. |

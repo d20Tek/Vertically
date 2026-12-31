@@ -6,7 +6,12 @@
     <PackageVersion Include="D20Tek.Functional" Version="1.1.15" />
     <PackageVersion Include="D20Tek.Functional.AspNetCore" Version="1.1.15" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.DotNet.ILCompiler" Version="10.0.15" />
+    <!--
+      Pinned on purpose. This sets the oldest compiler that can load D20Tek.Vertically.Generators:
+      4.12 is Visual Studio 2022 17.12 and the .NET 9 SDK. Do not raise it in routine package
+      updates, and keep it excluded from any update bot.
+    -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />

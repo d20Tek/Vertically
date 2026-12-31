@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\D20Tek.Vertically\D20Tek.Vertically.csproj" />
+    <!-- Referenced as an assembly for the output tests and as an analyzer for the parity tests. -->
+    <ProjectReference Include="..\..\src\D20Tek.Vertically.Generators\D20Tek.Vertically.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Expected generator output. Checked in for review, not compiled into the tests. -->
+    <Compile Remove="Snapshots\**" />
+    <None Include="Snapshots\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- CI builds map source paths to /_/, so [CallerFilePath] can't locate the snapshots there. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SnapshotDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Snapshots</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

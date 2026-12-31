@@ -32,6 +32,13 @@ validator, and handler - for example
 [`CreateUser`](IssueTracker.Application/Features/Users/CreateUser.cs). Handlers depend only on the
 `IIssueDbContext` abstraction, so they are host- and provider-agnostic.
 
+Most features are declared `partial` and have no `Register` method: the `D20Tek.Vertically.Generators`
+source generator writes it at compile time, registering every handler and validator nested in the
+feature. [`CreateIssue`](IssueTracker.Application/Features/Issues/CreateIssue.cs) keeps a hand-written
+`Register` because it also adds a per-handler behavior (`ForCommand<Command>().AddTiming()`); the
+generator leaves features with their own `Register` alone. Both kinds work with every registration path
+below, scanning included.
+
 Every host composes the app the same way, splitting **registration** (owned by Application) from
 **behavior policy** (owned by the host):
 
@@ -112,9 +119,11 @@ dotnet run --project samples/IssueTracker/IssueTracker.WebAot
 ```
 
 Same UI as the Web host, listening on `http://localhost:5036`. It calls
-`AddIssueTrackerApplicationTyped`, which adds each feature with `AddFeature<TFeature>()`; each feature
-registers its handler with `AddCommandHandler<THandler, TCommand, TResult>()` or
-`AddQueryHandler<THandler, TQuery, TResult>()`. The project enables the trim and AOT analyzers, and
+`AddIssueTrackerApplicationTyped`, which calls a `[RegisterSlices]` method that the source generator
+implements with one `AddFeature<TFeature>()` call per feature; each feature registers its handler with
+`AddCommandHandler<THandler, TCommand, TResult>()` or `AddQueryHandler<THandler, TQuery, TResult>()`, in
+its own or a generated `Register`. A new feature is picked up without editing the list. The project
+enables the trim and AOT analyzers, and
 Vertically produces no analyzer warnings on this path. Blazor Server, EF Core, and the sample's
 expression-based query translator are not trim-compatible themselves, so the project keeps those
 assemblies (and its own) whole with `TrimmerRootAssembly` and re-enables reflection-based

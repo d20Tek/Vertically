@@ -60,7 +60,7 @@ internal abstract class BehaviorDescriptor
     /// Registers a closed behavior type with the correct lifetime and returns its resolver.
     /// Behaviors are singletons unless they implement <see cref="IScopedBehavior"/>.
     /// </summary>
-    protected static Func<IServiceProvider, IPipelineBehavior<TRequest, TResult>> RegisterBehavior<
+    internal static Func<IServiceProvider, IPipelineBehavior<TRequest, TResult>> RegisterBehavior<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TBehavior,
         TRequest,
         TResult>(IServiceCollection services)

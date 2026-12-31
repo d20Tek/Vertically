@@ -26,6 +26,7 @@ Vertically is built around the idea that a feature is a vertical unit of behavio
   - [Selecting Behaviors](docs/getting-started-detailed.md#selecting-behaviors)
   - [Behavior Ordering and Placement](docs/getting-started-detailed.md#behavior-ordering-and-placement)
   - [Writing a Custom Behavior](docs/getting-started-detailed.md#writing-a-custom-behavior)
+- [Source Generation](docs/source-generation.md)
 - [API Reference](docs/api-reference.md)
 - [Sample Applications](#sample-applications)
 - [License](#license)
@@ -55,7 +56,7 @@ Vertically provides:
 - Built-in validation that runs before your handler
 - A self-registering feature model for grouping a slice's parts
 - Host-agnostic results using `Result<T>` for explicit success and failure
-- Dependency-injection registration with assembly scanning
+- Dependency-injection registration, generated at compile time or by assembly scanning
 - Ready-made pagination, sorting, and filtering primitives for queries
 
 It gives .NET developers a first-class, standard way to build feature-focused applications that run unchanged across API, web, and CLI hosts.
@@ -66,13 +67,14 @@ It gives .NET developers a first-class, standard way to build feature-focused ap
 - **Result-based handling**: Handlers return `Result<T>` rather than throwing for expected failures, so success, validation, and error paths stay explicit and each host can translate them into its own response idiom.
 - **Composable pipeline behaviors**: Wrap handlers with reusable cross-cutting behaviors through the `IPipelineBehavior<TRequest, TResult>` abstraction, with built-in behaviors for logging, timing, validation, and exception-to-result translation.
 - **First-class validation**: Implement `IValidator<T>` and let the validation behavior run it before the handler, short-circuiting to a validation failure result when input is invalid.
-- **Self-registering features**: Group a slice's command or query, handler, validator, and any slice-specific services into a single `IFeature` that registers itself, discovered during assembly scanning.
+- **Self-registering features**: Group a slice's command or query, handler, validator, and any slice-specific services into a single `IFeature` that registers itself. Mark it `partial` and the source generator writes its registration for you.
 - **Host-owned behavior policy**: Handler registration lives in your application layer, while each host chooses which pipeline behaviors to apply, so the same slices can run with different cross-cutting policies per host.
 - **Easy handler debugging**: Handlers are injected directly into presentation code as strongly-typed dependencies, so stepping into a call in the debugger lands straight on the handler with no central dispatcher or reflection layer to step through.
 - **No-reflection dispatch**: Because you call the injected handler directly rather than routing through a mediator, there is no runtime type lookup or reflection to resolve the handler per request, which keeps the hot path allocation-free and predictable.
 - **Flexible behavior placement**: Add behaviors as innermost or outermost, or relative to an existing behavior, to control pipeline ordering precisely.
 - **Pagination, sorting, and filtering**: Use built-in paged request types, sort expressions, and a composable filter model to build consistent query endpoints.
-- **Dependency-injection friendly**: Register everything through a single `AddVertically` entry point with assembly scanning and per-handler behavior configuration.
+- **Dependency-injection friendly**: Register everything through a single `AddVertically` entry point with a generated registration method or assembly scanning, and per-handler behavior configuration.
+- **Compile-time registration**: The optional `D20Tek.Vertically.Generators` package writes registration at compile time with typed, reflection-free calls: every slice in a project, each partial feature's `Register`, and open generic behaviors closed per request. Its analyzer reports slices that registration would miss, and hosts registered this way can be fully trimmed and published as Native AOT.
 - **Lightweight and focused**: Minimal dependencies beyond D20Tek.Functional and the standard Microsoft.Extensions abstractions.
 
 ## Supported Platforms
@@ -98,25 +100,27 @@ Or via the NuGet Package Manager in Visual Studio:
 Install-Package D20Tek.Vertically
 ```
 
+To have registration written at compile time, also install the source generator, with the same version, in every project that declares slices. It is a development dependency and adds nothing to your output:
+
+```bash
+dotnet add package D20Tek.Vertically.Generators
+```
+
 ## Quick Start Guide
 
 ### 1. Define a slice
 
-Group the request, its validator, and its handler into a single self-registering feature. Handlers return a `Result<T>`, so expected failures are values rather than exceptions.
+Group the request, its validator, and its handler into a single self-registering feature. Handlers return a `Result<T>`, so expected failures are values rather than exceptions. Because the feature is `partial`, the source generator writes its `Register` method, registering the nested handler and validator, even private ones.
 
 ```csharp
 using D20Tek.Vertically;
 using D20Tek.Vertically.Registration;
 
-public sealed class CreateProduct : IFeature
+public sealed partial class CreateProduct : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler>()
-                        .AddValidator<Validator>();
-
     public sealed record Command(string Name, decimal Price) : ICommand<ProductResponse>;
 
-    public sealed class Validator : IValidator<Command>
+    private sealed class Validator : IValidator<Command>
     {
         public ValidationErrors Validate(Command input)
         {
@@ -127,7 +131,7 @@ public sealed class CreateProduct : IFeature
         }
     }
 
-    public sealed class Handler : ICommandHandler<Command, ProductResponse>
+    private sealed class Handler : ICommandHandler<Command, ProductResponse>
     {
         public Task<Result<ProductResponse>> HandleAsync(Command command, CancellationToken cancellationToken = default)
         {
@@ -140,18 +144,35 @@ public sealed class CreateProduct : IFeature
 public sealed record ProductResponse(Guid Id, string Name, decimal Price);
 ```
 
+Without the generator package, drop `partial` and write `Register` yourself:
+
+```csharp
+public void Register(IVerticallyBuilder builder) =>
+    builder.Handlers.AddCommandHandler<Handler, Command, ProductResponse>()
+                    .AddValidator<Validator>();
+```
+
 ### 2. Register Vertically in Program.cs
 
-Register handlers from your assembly and choose the pipeline behaviors this host should apply.
+Declare a `[RegisterSlices]` method for your project, which the source generator implements with one typed call per feature, then register Vertically and choose the pipeline behaviors this host should apply.
 
 ```csharp
 using D20Tek.Vertically;
+using D20Tek.Vertically.Registration;
 
+public static partial class ProductSlices
+{
+    [RegisterSlices]
+    public static partial IVerticallyBuilder AddProductSlices(this IVerticallyBuilder builder);
+}
+```
+
+```csharp
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddVertically(v =>
 {
-    v.Handlers.RegisterFromAssembly(typeof(CreateProduct).Assembly);
+    v.AddProductSlices();
     v.Behaviors.AddLogging()
                .AddValidation()
                .AddExceptionToResult();
@@ -160,6 +181,14 @@ builder.Services.AddVertically(v =>
 var app = builder.Build();
 app.Run();
 ```
+
+New slices are picked up at the next build, and nothing is discovered with reflection at startup, so the host can be trimmed or published as Native AOT. Without the generator, scan the assembly instead:
+
+```csharp
+v.Handlers.RegisterFromAssembly(typeof(CreateProduct).Assembly);
+```
+
+Scanning finds the same slices at startup with reflection, so it isn't trim- or AOT-safe. See [Source Generation](docs/source-generation.md) for the generator's rules and diagnostics.
 
 ### 3. Dispatch a slice from a host
 
@@ -196,16 +225,19 @@ A lightweight issue tracker whose Application and Persistence layers (EF Core wi
 
 - **IssueTracker.Api**: A Minimal API host that maps each slice to an endpoint and translates `Result<T>` into HTTP responses using RFC 7807 problem details, with an OpenAPI document and a Scalar reference UI.
 - **IssueTracker.Web**: A Blazor Web App host (interactive server rendering) that dispatches the same slices from components and translates `Result<T>` into inline UI state.
-- **IssueTracker.WebAot**: A copy of the Web host that registers the slices with the typed, trim- and AOT-compatible APIs. It is not fully AOT compliant because EF Core requires runtime reflection, so it only supports partial trimming; see the AOT CLI sample below for a fully Native AOT host.
+- **IssueTracker.WebAot**: A copy of the Web host that registers the slices through a source-generated `[RegisterSlices]` method instead of assembly scanning, so registration is trim- and AOT-compatible. It is not fully AOT compliant because EF Core requires runtime reflection, so it only supports partial trimming; see the AOT CLI sample below for a fully Native AOT host.
 - **IssueTracker.Cli**: A console host built with System.CommandLine that dispatches the same slices from verbs and translates `Result<T>` into standard output and process exit codes.
 
 **Concepts demonstrated:** self-registering features, host-owned behavior policy, validation, `Result<T>` translation per host, and paged, sorted, and filtered queries.
 
 ### [AOT CLI](samples/AotCli)
 
-A minimal console application that validates Vertically under full trimming and Native AOT publishing. It has no dependencies beyond Vertically and `Microsoft.Extensions.DependencyInjection`, and defines a single `PrintMessage` feature with a validator, a handler, and a closed custom pipeline behavior.
+A minimal console application that validates Vertically under full trimming and Native AOT publishing. It has no runtime dependencies beyond Vertically and `Microsoft.Extensions.DependencyInjection` (the source generator runs only at compile time), and defines two features:
 
-- Registers the feature with `AddFeature<TFeature>()`, the typed `AddCommandHandler<THandler, TCommand, TResult>()` overload, and `Add<TBehavior>()`, so no reflection-based composition is used.
+- `PrintMessage` has a validator, a handler, and a closed custom pipeline behavior. Its hand-written `Register` uses the typed `AddCommandHandler<THandler, TCommand, TResult>()` overload and `Add<TBehavior>()`.
+- `CountWords` is a `partial` feature with a private validator and handler. The D20Tek.Vertically.Generators source generator writes its `Register`.
+- A `[RegisterSlices]` method, `AddAotCliSlices()`, is implemented by the generator with one typed `AddFeature<TFeature>()` call per feature, so no reflection-based composition is used.
+- A `[RegisterBehavior]` method, `AddAudit()`, adds the open generic `AuditBehavior<,>` as a global behavior. The generator closes it over each request at build time instead of calling `MakeGenericType` at startup, and because its constraint limits it to commands, it wraps `PrintMessage` and skips `CountWords`.
 - Enables `ValidateOnBuild` and `ValidateScopes` on the service provider.
 - Publishes as a single native executable with `PublishAot=true`:
 
@@ -215,7 +247,7 @@ dotnet publish samples/AotCli/AotCli.csproj -c Release -r win-x64
 
 Native AOT publishing requires the platform prerequisites described at https://aka.ms/nativeaot-prerequisites (on Windows, the Visual Studio "Desktop development with C++" workload).
 
-**Concepts demonstrated:** trim- and AOT-compatible registration, typed behavior composition, and validation in a Native AOT host.
+**Concepts demonstrated:** source-generated, trim- and AOT-compatible registration, typed behavior composition, and validation in a Native AOT host. CI publishes and runs this sample on every build.
 
 ## License
 

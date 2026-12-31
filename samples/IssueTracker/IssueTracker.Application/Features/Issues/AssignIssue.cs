@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +12,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// shape, verifies the issue and target user exist, and delegates the business rule (a closed issue
 /// cannot be assigned) to the aggregate.
 /// </summary>
-public sealed class AssignIssue : IFeature
+public sealed partial class AssignIssue : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler, Command, IssueResponse>()
-                        .AddValidator<Validator>();
-
     /// <summary>Request to assign <paramref name="IssueId"/> to <paramref name="AssigneeId"/>.</summary>
     public sealed record Command(Guid IssueId, Guid AssigneeId) : ICommand<IssueResponse>;
 

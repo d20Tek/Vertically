@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 
@@ -11,12 +10,8 @@ namespace IssueTracker.Application.Features.Issues;
 /// Vertical slice that changes an <see cref="Issue"/>'s <see cref="IssuePriority"/>. Validates the
 /// request shape, verifies the issue exists, and delegates the change to the aggregate.
 /// </summary>
-public sealed class ChangeIssuePriority : IFeature
+public sealed partial class ChangeIssuePriority : IFeature
 {
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler, Command, IssueResponse>()
-                        .AddValidator<Validator>();
-
     /// <summary>Request to set <paramref name="IssueId"/>'s priority to <paramref name="Priority"/>.</summary>
     public sealed record Command(Guid IssueId, IssuePriority Priority) : ICommand<IssueResponse>;
 

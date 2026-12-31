@@ -1,6 +1,5 @@
 using D20Tek.Functional;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +10,9 @@ namespace IssueTracker.Application.Features.Users;
 /// Vertical slice that returns the list of <see cref="User"/>s (as <see cref="UserResponse"/>) for UI
 /// assignee selectors, ordered by name.
 /// </summary>
-public sealed class GetUsers : IFeature
+public sealed partial class GetUsers : IFeature
 {
     private const int _hardUserLimit = 100;
-
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddQueryHandler<Handler, Query, IReadOnlyList<UserResponse>>();
 
     /// <summary>Request for all users available as assignees.</summary>
     public sealed record Query : IQuery<IReadOnlyList<UserResponse>>;

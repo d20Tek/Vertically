@@ -10,10 +10,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <!-- SDK 10.0.402 defaults to ILCompiler 10.0.13 (GHSA-p3jp-9v83-76w9); pin the patched compiler. -->
-    <PackageReference Include="Microsoft.DotNet.ILCompiler" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\D20Tek.Vertically\D20Tek.Vertically.csproj" />
+    <!-- Implements AddAotCliSlices and writes Register for CountWords. A package reference would use PrivateAssets="all". -->
+    <ProjectReference Include="..\..\src\D20Tek.Vertically.Generators\D20Tek.Vertically.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

@@ -15,6 +15,9 @@ public enum RegistrationSource
     /// <summary>Registered explicitly via <see cref="IHandlerRegistrationBuilder"/> (e.g. <c>Add&lt;THandler&gt;()</c>).</summary>
     Manual,
 
-    /// <summary>Reserved for a future source-generated registration path.</summary>
+    /// <summary>
+    /// Registered by code that the D20Tek.Vertically.Generators source generator emitted, outside
+    /// of any feature's <c>Register</c> call.
+    /// </summary>
     Generated
 }

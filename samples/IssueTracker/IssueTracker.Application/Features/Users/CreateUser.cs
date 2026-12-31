@@ -1,7 +1,6 @@
 using D20Tek.Functional;
 using D20Tek.Functional.Async;
 using D20Tek.Vertically;
-using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Domain;
 using IssueTracker.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,15 +12,11 @@ namespace IssueTracker.Application.Features.Users;
 /// a single self-registering unit. Input is validated by <see cref="Validator"/> before the handler runs,
 /// and the handler enforces the unique-email rule so the domain factory can assume valid input.
 /// </summary>
-public sealed class CreateUser : IFeature
+public sealed partial class CreateUser : IFeature
 {
     public const int MaxNameLength = 100;
 
     public const int MaxEmailLength = 256;
-
-    public void Register(IVerticallyBuilder builder) =>
-        builder.Handlers.AddCommandHandler<Handler, Command, UserResponse>()
-                        .AddValidator<Validator>();
 
     /// <summary>Request to create a new user.</summary>
     public sealed record Command(string FirstName, string LastName, string Email) : ICommand<UserResponse>;

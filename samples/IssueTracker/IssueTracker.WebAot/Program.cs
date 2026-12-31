@@ -1,11 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using IssueTracker.Persistence;
 using IssueTracker.WebAot.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddRazorComponents()
-                .AddInteractiveServerComponents();
+AddBlazorServer(builder.Services);
 
 // Shared, repo-relative SQLite database so every host reads/writes the same data.
 var connectionString = builder.Configuration.GetConnectionString("IssueTracker") ?? "Data Source={SharedDataDir}/issues.db";
@@ -38,3 +38,14 @@ app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
 
 app.Run();
+
+// Blazor Server is not trim-compatible, so these calls warn (IL2026). The project keeps the Blazor
+// assemblies whole with TrimmerRootAssembly, so the warning is suppressed here only, leaving any
+// other IL2026, such as one from Vertically, visible.
+[UnconditionalSuppressMessage(
+    "Trimming",
+    "IL2026",
+    Justification = "Blazor Server isn't trim-safe; its assemblies are kept whole with TrimmerRootAssembly.")]
+static void AddBlazorServer(IServiceCollection services) =>
+    services.AddRazorComponents()
+            .AddInteractiveServerComponents();
