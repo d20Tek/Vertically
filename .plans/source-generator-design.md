@@ -519,6 +519,24 @@ Each step is one pull request that builds, passes tests and leaves `main` releas
 
 Step 8 comes last because it is the largest core change and nothing else needs it.
 
+**Step 5 results.** Packed with the release workflow's commands (`build -c Release -p:Version=…`, then
+`pack --no-build`). The generator package holds only `analyzers/dotnet/cs/D20Tek.Vertically.Generators.dll`, the
+README and the icon, with `developmentDependency` set and no dependencies. `dotnet add package` writes
+`PrivateAssets=all`, so the generator doesn't flow to projects that reference the consumer. Installed from a local
+feed into a new console project with warnings as errors and the trim and AOT analyzers on:
+
+| Toolchain | Compiler | Result |
+|---|---|---|
+| .NET SDK 9.0.317, `net9.0` | Roslyn 4.14 | Builds and runs; private nested types registered; VERT006 reported |
+| .NET SDK 10.0.400, `net10.0` | Roslyn 5.9 | Same |
+| Visual Studio 2022 17.14 MSBuild, SDK 9 | Roslyn 4.14 | Same |
+| Visual Studio 2026 18.13 MSBuild, SDK 10 | Roslyn 5.9 | Same |
+
+A warning-level VERT diagnostic fails a warnings-as-errors build, and removing the package gives CS8795 and
+CS0535. The release workflow needs no change: its `D20Tek.*.nupkg` glob picks up the new package. Not checked:
+the Visual Studio editor itself (live diagnostics, Go To Definition into generated code, the Analyzers node),
+Rider, a compiler older than Roslyn 4.14 (no .NET 9.0.1xx SDK installed), and packing on Linux.
+
 **Step 6 details.** `AddIssueTrackerApplicationTyped` replaces its ten `AddFeature` calls with one generated call.
 Convert the IssueTracker slices to partial features, but leave `PrintMessage` in `AotCli` with its hand-written
 `Register`, since it shows custom behavior wiring.

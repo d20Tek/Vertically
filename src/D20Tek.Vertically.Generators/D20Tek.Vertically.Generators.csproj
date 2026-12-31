@@ -9,8 +9,22 @@
     <DevelopmentDependency>true</DevelopmentDependency>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <IncludeSymbols>false</IncludeSymbols>
-    <!-- Packaging is verified and switched on in step 5 of the source generator plan. -->
-    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PackageId>D20Tek.Vertically.Generators</PackageId>
+    <Authors>d20Tek</Authors>
+    <Company>d20Tek</Company>
+    <Product>D20Tek Vertically</Product>
+    <Copyright>Copyright (c) 2026 d20Tek</Copyright>
+    <Description>Source generator and analyzer for D20Tek.Vertically. Registers features, handlers, and validators at compile time with typed, reflection-free calls, writes Register for partial features, and reports slices that registration would miss. Install it alongside D20Tek.Vertically, with the same version, in every project that declares slices.</Description>
+    <PackageTags>vertical-slice;cqrs;handlers;source-generator;analyzer;aot;dotnet</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>package-icon.png</PackageIcon>
+    <PackageProjectUrl>https://github.com/d20Tek/Vertically</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/d20Tek/Vertically</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
@@ -24,5 +38,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\package-icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 </Project>
