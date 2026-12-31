@@ -513,7 +513,7 @@ Each step is one pull request that builds, passes tests and leaves `main` releas
 | 3 | Generated `Register` for partial features | IssueTracker matches the scan with no hand-written `Register` |
 | 4 | Analyzer: VERT001 to VERT009, VERT011 and VERT012 | Each has a positive and a negative test |
 | 5 | Packaging: pack, install from a local feed into a new project, check in Visual Studio | Works from the `.nupkg` on the .NET 9 and .NET 10 SDKs |
-| 6 | Samples and AOT job in CI | `AotCli` and `WebAot` publish with no warnings |
+| 6 | Samples and AOT job in CI | `AotCli` publishes with no warnings; `WebAot` publishes with none from Vertically |
 | 7 | `[RegisterBehavior]`, generated maps, VERT010 | A custom open generic behavior runs in `AotCli` |
 | 8 | Docs, changelog, package description; release | See below |
 
@@ -544,6 +544,23 @@ Rider, a compiler older than Roslyn 4.14 (no .NET 9.0.1xx SDK installed), and pa
 **Step 6 details.** `AddIssueTrackerApplicationTyped` replaces its ten `AddFeature` calls with one generated call.
 Convert the IssueTracker slices to partial features, but leave `PrintMessage` in `AotCli` with its hand-written
 `Register`, since it shows custom behavior wiring.
+
+**Step 6 results.**
+- `AddIssueTrackerApplicationTyped` calls a private `[RegisterSlices]` method. Its services match the scan row for
+  row (50 each), as the hand-kept list did.
+- `AotCli` registers through a generated `AddAotCliSlices()`. `PrintMessage` keeps its `Register`, and a new partial
+  feature, `CountWords`, has a private handler and validator. That way the CI job also runs a generated `Register`
+  under Native AOT; without it, nothing generated would run there beyond `AddFeature<PrintMessage>()`.
+- The new `aot` job in `ci-build.yml` runs on Linux. It publishes `AotCli` with Native AOT, fails on any warning,
+  runs it and checks both slices. Then it publishes `WebAot` trimmed. A control run that added `RegisterFromAssembly`
+  to `AotCli` failed the publish with IL2026 and IL3050.
+- The original done-when, "`WebAot` publishes with no warnings", can't be met. Blazor Server, EF Core and the
+  sample's expression-based query translator raise 21 trim warnings, before and after this step, and the project
+  allows them with `WarningsNotAsErrors`. The job fails only on warnings that mention D20Tek.Vertically, which
+  covers the library and generated code.
+- `AotCli` pinned `Microsoft.DotNet.ILCompiler` to 10.0.15 to avoid a vulnerable default in SDK 10.0.402. A pinned
+  compiler fails to publish whenever the SDK's runtime pack is newer, as it already was on SDK 11.0.101 (runtime
+  10.0.16), so the pin is removed and the SDK supplies a matching compiler. CI installs the latest 10.0 SDK.
 
 **Step 8 details.**
 - `docs/`: a new `source-generation.md` covering `[RegisterSlices]`, partial features, `[RegisterBehavior]` and every

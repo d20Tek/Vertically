@@ -119,9 +119,11 @@ dotnet run --project samples/IssueTracker/IssueTracker.WebAot
 ```
 
 Same UI as the Web host, listening on `http://localhost:5036`. It calls
-`AddIssueTrackerApplicationTyped`, which adds each feature with `AddFeature<TFeature>()`; each feature
-registers its handler with `AddCommandHandler<THandler, TCommand, TResult>()` or
-`AddQueryHandler<THandler, TQuery, TResult>()`. The project enables the trim and AOT analyzers, and
+`AddIssueTrackerApplicationTyped`, which calls a `[RegisterSlices]` method that the source generator
+implements with one `AddFeature<TFeature>()` call per feature; each feature registers its handler with
+`AddCommandHandler<THandler, TCommand, TResult>()` or `AddQueryHandler<THandler, TQuery, TResult>()`, in
+its own or a generated `Register`. A new feature is picked up without editing the list. The project
+enables the trim and AOT analyzers, and
 Vertically produces no analyzer warnings on this path. Blazor Server, EF Core, and the sample's
 expression-based query translator are not trim-compatible themselves, so the project keeps those
 assemblies (and its own) whole with `TrimmerRootAssembly` and re-enables reflection-based

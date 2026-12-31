@@ -1,11 +1,12 @@
 using AotCli;
+using D20Tek.Functional;
 using D20Tek.Vertically;
 using Microsoft.Extensions.DependencyInjection;
 
 var services = new ServiceCollection();
 services.AddVertically(builder =>
 {
-    builder.Handlers.AddFeature<PrintMessage>();
+    builder.AddAotCliSlices();
     builder.Behaviors.AddExceptionToResult()
                      .AddValidation();
 });
@@ -16,22 +17,27 @@ using var provider = services.BuildServiceProvider(new ServiceProviderOptions
     ValidateScopes = true,
 });
 using var scope = provider.CreateScope();
-var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PrintMessage.Command, string>>();
+var printMessage = scope.ServiceProvider.GetRequiredService<ICommandHandler<PrintMessage.Command, string>>();
+var countWords = scope.ServiceProvider.GetRequiredService<IQueryHandler<CountWords.Query, int>>();
 
 var message = args.Length > 0 ? string.Join(' ', args) : "Hello from a native AOT Vertically CLI!";
-var result = await handler.HandleAsync(new PrintMessage.Command(message));
+var printed = await printMessage.HandleAsync(new PrintMessage.Command(message));
+var counted = await countWords.HandleAsync(new CountWords.Query(message));
 
-return result.Match(
-    value =>
-    {
-        Console.WriteLine($"[result] success: {value}");
-        return 0;
-    },
-    errors =>
-    {
-        foreach (var error in errors)
+return Report("print", printed) + Report("count", counted) == 0 ? 0 : 1;
+
+static int Report<T>(string name, Result<T> result) where T : notnull =>
+    result.Match(
+        value =>
         {
-            Console.WriteLine($"[result] failure: {error.Code} - {error.Message}");
-        }
-        return 1;
-    });
+            Console.WriteLine($"[{name}] success: {value}");
+            return 0;
+        },
+        errors =>
+        {
+            foreach (var error in errors)
+            {
+                Console.WriteLine($"[{name}] failure: {error.Code} - {error.Message}");
+            }
+            return 1;
+        });

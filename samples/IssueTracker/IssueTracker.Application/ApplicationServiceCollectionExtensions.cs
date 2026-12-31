@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using D20Tek.Vertically;
 using D20Tek.Vertically.Registration;
 using IssueTracker.Application.Features.Issues;
-using IssueTracker.Application.Features.Users;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -9,7 +9,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// Composition helpers for wiring the Issue Tracker Application layer (D20Tek.Vertically feature
 /// handlers and validators) into a host's service collection.
 /// </summary>
-public static class ApplicationServiceCollectionExtensions
+public static partial class ApplicationServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the Issue Tracker Application layer: all Vertically feature handlers/validators from
@@ -30,27 +30,22 @@ public static class ApplicationServiceCollectionExtensions
         });
 
     /// <summary>
-    /// Registers the Issue Tracker Application layer without assembly scanning. Each feature is
-    /// added explicitly with <c>AddFeature&lt;TFeature&gt;()</c>, and features register their handlers
-    /// with the typed overloads, so this path is trim- and native AOT-compatible. Hosts supply
-    /// their pipeline behaviors via <paramref name="configureBehaviors"/>.
+    /// Registers the Issue Tracker Application layer without assembly scanning. The
+    /// D20Tek.Vertically.Generators source generator implements <see cref="AddApplicationSlices"/>
+    /// with one typed <c>AddFeature&lt;TFeature&gt;()</c> call per feature, and the features register
+    /// their handlers with the typed overloads, so this path is trim- and native AOT-compatible.
+    /// Hosts supply their pipeline behaviors via <paramref name="configureBehaviors"/>.
     /// </summary>
     public static IServiceCollection AddIssueTrackerApplicationTyped(
         this IServiceCollection services,
         Action<IBehaviorRegistrationBuilder>? configureBehaviors = null) =>
         services.AddVertically(builder =>
         {
-            builder.Handlers
-                .AddFeature<CreateIssue>()
-                .AddFeature<EditIssueDetails>()
-                .AddFeature<AssignIssue>()
-                .AddFeature<ChangeIssuePriority>()
-                .AddFeature<ChangeIssueStatus>()
-                .AddFeature<GetIssueById>()
-                .AddFeature<GetIssueByKey>()
-                .AddFeature<GetIssues>()
-                .AddFeature<CreateUser>()
-                .AddFeature<GetUsers>();
+            builder.AddApplicationSlices();
             configureBehaviors?.Invoke(builder.Behaviors);
         });
+
+    // Implemented at compile time; a new feature is picked up without changes here.
+    [RegisterSlices]
+    private static partial IVerticallyBuilder AddApplicationSlices(this IVerticallyBuilder builder);
 }

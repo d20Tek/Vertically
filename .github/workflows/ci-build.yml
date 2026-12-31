@@ -29,3 +29,48 @@ jobs:
 
     - name: Test
       run: dotnet test --no-build --verbosity normal
+
+  # Proves the typed and generated registration paths stay trim- and AOT-safe.
+  aot:
+
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Install native AOT prerequisites
+      run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+    # AotCli must publish with no warnings at all.
+    - name: Publish AotCli (native AOT)
+      run: |
+        dotnet publish samples/AotCli/AotCli.csproj -c Release -r linux-x64 -o artifacts/aotcli | tee aotcli-publish.log
+        if grep -E ": warning |warning [A-Z]+[0-9]+" aotcli-publish.log; then
+          echo "::error::AotCli published with warnings."
+          exit 1
+        fi
+
+    # PrintMessage has a hand-written Register; CountWords has a generated one.
+    - name: Run AotCli
+      run: |
+        ./artifacts/aotcli/AotCli | tee aotcli-run.log
+        grep -q "\[print\] success" aotcli-run.log
+        grep -q "\[count\] success: 7" aotcli-run.log
+
+    # Blazor Server, EF Core and the sample's query translator are not trim-safe and warn by design
+    # (see the WebAot project file), so only warnings from Vertically or its generated code fail.
+    - name: Publish IssueTracker.WebAot (trimmed)
+      run: |
+        dotnet publish samples/IssueTracker/IssueTracker.WebAot -c Release -r linux-x64 --self-contained -o artifacts/webaot | tee webaot-publish.log
+        if grep -E "warning" webaot-publish.log | grep "D20Tek\.Vertically"; then
+          echo "::error::Trim warnings from D20Tek.Vertically or its generated code."
+          exit 1
+        fi
