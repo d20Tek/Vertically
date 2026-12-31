@@ -114,6 +114,22 @@ that uses their attributes.
    dependencies as before. The release workflow needs no change. The pack still warns that the three web samples
    can't be packed, as it did before this step.
 4. Repeat the packaging checks above.
+   **Result:** core packed at `1.0.0-step4` to a local feed and installed into eight new console projects, one per
+   scenario on SDK 9.0.317 (`net9.0`) and SDK 10.0.400 (`net10.0`), each pinned with `global.json`, with
+   warnings as errors and generated files emitted. Every project shares a VERT006 probe (an unhandled query, Info)
+   and a VERT005 probe (a hand-written `Register` that leaves out its validator, Warning). Same results on both SDKs:
+
+   | Scenario | Generated files | VERT diagnostics | Run |
+   |---|---|---|---|
+   | No opt-in (`RegisterFromAssembly`, `Add(typeof(Audit<,>))`) | none | VERT010 ×2 | audit and handler ran |
+   | `[RegisterSlices]` method | `AddSmokeSlices.g.cs` | VERT005, VERT006 | handler ran |
+   | `[RegisterBehavior]` method | `AddAudit.g.cs` | VERT005, VERT006 | audit and handler ran |
+   | Partial feature without `Register` | `PingFeature.Register.g.cs` | VERT005, VERT006 | handler ran |
+
+   The project with no opt-in built cleanly with every warning an error, and with no `WarningsNotAsErrors`. The
+   opted-in projects let VERT005 through as a warning; a rebuild of one with that exception removed failed on
+   VERT005, so the probe is real. The forwarding-package check was dropped from the plan. Not checked yet: Visual
+   Studio.
 5. Update the samples and tests that reference the generator as an analyzer project.
 6. Update `README.md`, `docs/source-generation.md`, `docs/getting-started-detailed.md`, the core package
    description and `CHANGELOG.md`. Remove the instructions to install the generator package.
