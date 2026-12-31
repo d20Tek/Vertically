@@ -103,6 +103,16 @@ that uses their attributes.
    diagnostic still test their rule and not the gate. 379 tests pass; the touched analyzer files are at 100% line
    and branch coverage.
 3. Pack the generator into the core package, and stop packing the generator project.
+   **Result:** core has a `ProjectReference` to the generator with `ReferenceOutputAssembly="false"` and
+   `PrivateAssets="all"`, which only orders the build, and packs the generator's
+   `bin/$(Configuration)/netstandard2.0` DLL to `analyzers/dotnet/cs` once. The path is fixed rather than asked of
+   the generator project; it matches the SDK default, and packing with `--no-build` (as the release workflow does)
+   needs the build first either way. The generator project is `IsPackable=false` with its package metadata and
+   README removed. A Release build and solution pack at `-p:Version=1.0.0-step3` produced only
+   `D20Tek.Vertically` (and its `.snupkg`): `lib/net9.0`, `lib/net10.0`, one
+   `analyzers/dotnet/cs/D20Tek.Vertically.Generators.dll` with the same version as core, and the same three
+   dependencies as before. The release workflow needs no change. The pack still warns that the three web samples
+   can't be packed, as it did before this step.
 4. Repeat the packaging checks above.
 5. Update the samples and tests that reference the generator as an analyzer project.
 6. Update `README.md`, `docs/source-generation.md`, `docs/getting-started-detailed.md`, the core package

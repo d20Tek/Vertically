@@ -37,4 +37,15 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\package-icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
+  <!-- The source generator and analyzer ship in this package. The reference only orders the build: core
+       neither references the generator's assembly nor runs it, and the package gains no dependency. -->
+  <ItemGroup>
+    <ProjectReference Include="..\D20Tek.Vertically.Generators\D20Tek.Vertically.Generators.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <None Include="..\D20Tek.Vertically.Generators\bin\$(Configuration)\netstandard2.0\D20Tek.Vertically.Generators.dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false" />
+  </ItemGroup>
 </Project>
