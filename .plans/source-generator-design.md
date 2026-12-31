@@ -514,10 +514,14 @@ Each step is one pull request that builds, passes tests and leaves `main` releas
 | 4 | Analyzer: VERT001 to VERT009, VERT011 and VERT012 | Each has a positive and a negative test |
 | 5 | Packaging: pack, install from a local feed into a new project, check in Visual Studio | Works from the `.nupkg` on the .NET 9 and .NET 10 SDKs |
 | 6 | Samples and AOT job in CI | `AotCli` and `WebAot` publish with no warnings |
-| 7 | Docs, changelog, package description; release | See below |
-| 8 | `[RegisterBehavior]`, generated maps, VERT010; second release | A custom open generic behavior runs in `AotCli` |
+| 7 | `[RegisterBehavior]`, generated maps, VERT010 | A custom open generic behavior runs in `AotCli` |
+| 8 | Docs, changelog, package description; release | See below |
 
-Step 8 comes last because it is the largest core change and nothing else needs it.
+**One release.** Everything ships together after step 8, so the docs are written once against the finished
+feature, and the attributes, `GeneratedRegistrations` and every VERT ID become public API at the same time. Step 7
+is the largest core change; it comes after the registration work because nothing else depends on it. To get
+feedback before the IDs are permanent, a prerelease such as `v0.10.0-preview001` can be tagged after any step; the
+release workflow already accepts those tags.
 
 **Step 5 results.** Packed with the release workflow's commands (`build -c Release -p:Version=…`, then
 `pack --no-build`). The generator package holds only `analyzers/dotnet/cs/D20Tek.Vertically.Generators.dll`, the
@@ -541,12 +545,16 @@ Rider, a compiler older than Roslyn 4.14 (no .NET 9.0.1xx SDK installed), and pa
 Convert the IssueTracker slices to partial features, but leave `PrintMessage` in `AotCli` with its hand-written
 `Register`, since it shows custom behavior wiring.
 
-**Step 7 details.**
-- `docs/`: a new `source-generation.md`, and the `Generated` row in `api-reference-registration.md`.
+**Step 8 details.**
+- `docs/`: a new `source-generation.md` covering `[RegisterSlices]`, partial features, `[RegisterBehavior]` and every
+  VERT ID, and the `Generated` row in `api-reference-registration.md`. Include the one deliberate difference from
+  section 7: a command-only behavior can be global under the generator.
 - `README.md`: show the generated form first and the scan second.
 - `D20Tek.Vertically.csproj`: drop "[coming soon]" from the description.
-- The release workflow packs every packable project with one version and pushes `D20Tek.*.nupkg`, so the new
-  package should ship without changes to it. Confirm in step 5.
+- `CHANGELOG.md`: one entry for the whole feature, including the change that runs each feature type once.
+- `AnalyzerReleases.Unshipped.md`: move every rule to `AnalyzerReleases.Shipped.md` under the release version.
+- The release workflow packs both packages with one version and pushes `D20Tek.*.nupkg` without changes, as step 5
+  confirmed.
 
 ## 15. Rules for whoever builds this
 
@@ -576,7 +584,8 @@ Convert the IssueTracker slices to partial features, but leave `PrintMessage` in
 | Slice-level generation | `partial` feature with no `Register` |
 | Discovery | Contract named in the class's own base list |
 | Scope | Per project, optional namespace filter |
-| Open generic behaviors | `[RegisterBehavior]`, closed per request at build time, last step |
+| Open generic behaviors | `[RegisterBehavior]`, closed per request at build time, step 7 |
+| Releases | One, after step 8; prereleases allowed before it |
 | Unfit requests | `Skip` when constraints exclude them; throw when nothing was generated |
 | Package | Separate `D20Tek.Vertically.Generators`, same version as core |
 | Attributes | In core |
