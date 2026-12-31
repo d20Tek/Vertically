@@ -10,7 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\D20Tek.Vertically\D20Tek.Vertically.csproj" />
-    <!-- Writes Register for the partial features. A package reference would use PrivateAssets="all". -->
+    <!-- Writes Register for the partial features. The D20Tek.Vertically package brings its generator with it;
+         a project reference doesn't pass analyzers on, so the generator is referenced here. -->
     <ProjectReference Include="..\..\..\src\D20Tek.Vertically.Generators\D20Tek.Vertically.Generators.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />

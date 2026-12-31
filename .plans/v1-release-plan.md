@@ -131,6 +131,13 @@ that uses their attributes.
    VERT005, so the probe is real. The forwarding-package check was dropped from the plan. Not checked yet: Visual
    Studio.
 5. Update the samples and tests that reference the generator as an analyzer project.
+   **Result:** the references stay. Inside the repo the samples and tests reference core as a project, and a
+   project reference doesn't pass analyzers on, so `AotCli`, `IssueTracker.Application` and the generator tests
+   still reference the generator project with `OutputItemType="Analyzer"`. Their comments now say the package
+   brings the generator with it, and the sample comments and the IssueTracker README call it the source generator
+   in `D20Tek.Vertically` instead of naming the old package. The hosts that scan (Api, Web, Cli) don't run the
+   analyzer here; from the package they would get VERT010 at Info. No code changed. 379 tests pass and the build has
+   no warnings.
 6. Update `README.md`, `docs/source-generation.md`, `docs/getting-started-detailed.md`, the core package
    description and `CHANGELOG.md`. Remove the instructions to install the generator package.
 7. Update `CLAUDE.md`, and add a note to the source generator design (section 3.7 and the decision log) that this
