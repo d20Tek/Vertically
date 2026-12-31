@@ -10,9 +10,13 @@
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <!-- Blazor Server itself is not trim/AOT-compatible (IL2026/IL2111 from AddRazorComponents and
-         generated Razor code). Keep those visible as warnings instead of failing the build. -->
+    <!-- Blazor Server, EF Core, and the query translator are not trim/AOT-compatible, so a trimmed
+         publish still warns. Keep those visible as warnings instead of failing the build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026;IL2060;IL2104;IL2110;IL2111</WarningsNotAsErrors>
+    <!-- IL2111 comes from Razor-generated code for Routes.razor's NotFoundPage, which can't carry a
+         suppression attribute. The Blazor assemblies are kept whole below, so it is safe to silence.
+         Program.cs suppresses the IL2026 from AddRazorComponents at the call site. -->
+    <NoWarn>$(NoWarn);IL2111</NoWarn>
     <!-- Trimmed publishes disable reflection-based System.Text.Json; Blazor Server still needs it. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
