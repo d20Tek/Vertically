@@ -7,11 +7,13 @@ namespace D20Tek.Vertically.Generators.Analysis;
 
 /// <summary>
 /// VERT005 for hand-written <c>Register</c> methods: a nested handler or validator that no
-/// registration call in the method names as a type argument.
+/// registration call in the method names as a type argument. A hand-written <c>Register</c> doesn't
+/// opt the project in, so its diagnostics go to the <c>report</c> callback, which holds them until the
+/// project's signals are known.
 /// </summary>
 internal static class HandWrittenRegisterAnalysis
 {
-    public static void Analyze(OperationBlockAnalysisContext context)
+    public static void Analyze(OperationBlockAnalysisContext context, Action<Diagnostic> report)
     {
         if (context.OwningSymbol is not IMethodSymbol method || !IsFeatureRegister(method)) return;
 
@@ -41,7 +43,7 @@ internal static class HandWrittenRegisterAnalysis
         {
             if (!registered.Contains(slice.Type))
             {
-                context.ReportDiagnostic(Diagnostic.Create(
+                report(Diagnostic.Create(
                     Descriptors.NeverRegistered, slice.Type.Locations[0], slice.Type.Name, feature.Name, "its Register method never registers it"));
             }
         }

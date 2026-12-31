@@ -27,7 +27,7 @@ public sealed class SliceAnalyzer : DiagnosticAnalyzer
         {
             var project = new ProjectSlices();
             start.RegisterSymbolAction(project.AnalyzeType, SymbolKind.NamedType);
-            start.RegisterOperationBlockAction(HandWrittenRegisterAnalysis.Analyze);
+            start.RegisterOperationBlockAction(context => HandWrittenRegisterAnalysis.Analyze(context, project.Defer));
             start.RegisterOperationAction(ReflectionRegistrationAnalysis.Analyze, OperationKind.Invocation);
             start.RegisterCompilationEndAction(project.Report);
         });

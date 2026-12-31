@@ -7,7 +7,11 @@ namespace D20Tek.Vertically.Generators.Analysis;
 
 /// <summary>
 /// What <see cref="SliceAnalyzer"/> learns about one compilation. Types and methods are inspected as
-/// they are analyzed; checks that need the whole project run at compilation end.
+/// they are analyzed; checks that need the whole project run at compilation end. Nothing is reported
+/// unless the project opts in to generated registration, with a <c>[RegisterSlices]</c> or
+/// <c>[RegisterBehavior]</c> method or a partial feature that leaves <c>Register</c> to the generator.
+/// Diagnostics whose own cause is one of those signals are reported at once; the rest wait for
+/// compilation end, when every signal is known.
 /// </summary>
 internal sealed class ProjectSlices
 {
@@ -17,6 +21,10 @@ internal sealed class ProjectSlices
     private readonly ConcurrentBag<INamedTypeSymbol> _requests = [];
     private readonly ConcurrentBag<Diagnostic> _obsoleteNestedSlices = [];
     private readonly ConcurrentDictionary<ISymbol, byte> _handledRequests = new(SymbolEqualityComparer.Default);
+    private readonly ConcurrentBag<Diagnostic> _deferred = [];
+    private int _optedIn;
+
+    private bool IsOptedIn => Volatile.Read(ref _optedIn) == 1;
 
     /// <summary>Reports per-type problems and remembers what the compilation-end checks need.</summary>
     public void AnalyzeType(SymbolAnalysisContext context)
@@ -37,7 +45,7 @@ internal sealed class ProjectSlices
             _sliceTypes.Add(type);
             if (isFeature && !SliceTypeDiscovery.HasPublicParameterlessConstructor(type))
             {
-                context.ReportDiagnostic(Diagnostic.Create(Descriptors.NoFeatureConstructor, type.Locations[0], type.Name));
+                Defer(Diagnostic.Create(Descriptors.NoFeatureConstructor, type.Locations[0], type.Name));
             }
         }
 
@@ -48,9 +56,19 @@ internal sealed class ProjectSlices
         }
     }
 
-    /// <summary>Runs the checks that need every type in the project.</summary>
+    /// <summary>Holds a diagnostic until compilation end, and reports it then only if the project opted in.</summary>
+    public void Defer(Diagnostic diagnostic) => _deferred.Add(diagnostic);
+
+    /// <summary>Reports the deferred diagnostics and runs the checks that need every type, if the project opted in.</summary>
     public void Report(CompilationAnalysisContext context)
     {
+        if (!IsOptedIn) return;
+
+        foreach (var diagnostic in _deferred)
+        {
+            context.ReportDiagnostic(diagnostic);
+        }
+
         ReportDuplicateHandlers(context);
         ReportUnhandledRequests(context);
 
@@ -70,17 +88,20 @@ internal sealed class ProjectSlices
         }
     }
 
-    // Partial features get a generated Register; report what it leaves out (VERT005, 008, 011, 012).
+    // Partial features get a generated Register; report what it leaves out (VERT005, 008, 011, 012). Such a
+    // feature opts the project in, even when a non-partial container stops the generator (VERT012).
     private void AnalyzeGeneratedRegister(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         switch (FeatureBodyDiscovery.GetRegisterStatus(type, context.CancellationToken))
         {
             case FeatureBodyDiscovery.RegisterStatus.ContainerNotPartial:
+                OptIn();
                 var container = TypeDeclarations.FindNonPartial(type, context.CancellationToken)!;
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.ContainerNotPartial, type.Locations[0], type.Name, container.Name));
                 return;
 
             case FeatureBodyDiscovery.RegisterStatus.Generated:
+                OptIn();
                 var slices = FeatureBodyDiscovery.GetNestedSlices(type, context.Compilation, context.CancellationToken);
                 if (slices.Count == 0)
                 {
@@ -91,7 +112,7 @@ internal sealed class ProjectSlices
                 {
                     if (slice.Problem == ReferenceProblem.Inaccessible)
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
+                        Defer(Diagnostic.Create(
                             Descriptors.NeverRegistered, slice.Type.Locations[0], slice.Type.Name, type.Name, "the generated Register can't access it"));
                     }
                     else if (slice.Problem == ReferenceProblem.Obsolete)
@@ -105,12 +126,14 @@ internal sealed class ProjectSlices
     }
 
     // Methods are inspected from their type: the definition part of a partial method carries the attribute.
+    // Either attribute opts the project in, even on a method with the wrong shape (VERT007).
     private void AnalyzeRegistrationMethod(SymbolAnalysisContext context, IMethodSymbol method)
     {
         foreach (var attribute in method.GetAttributes())
         {
             if (VerticallySymbols.IsCoreType(attribute.AttributeClass, "RegisterSlicesAttribute"))
             {
+                OptIn();
                 var problem = SlicesMethodDiscovery.GetShapeProblem(method, context.CancellationToken);
                 if (!ReportWrongShape(context, method, "[RegisterSlices]", problem))
                 {
@@ -119,6 +142,7 @@ internal sealed class ProjectSlices
             }
             else if (VerticallySymbols.IsCoreType(attribute.AttributeClass, "RegisterBehaviorAttribute"))
             {
+                OptIn();
                 var behaviorType = BehaviorMethodDiscovery.GetBehaviorType(attribute);
                 var problem = BehaviorMethodDiscovery.GetShapeProblem(method, behaviorType, context.CancellationToken);
                 if (!ReportWrongShape(context, method, "[RegisterBehavior]", problem))
@@ -245,6 +269,8 @@ internal sealed class ProjectSlices
             VerticallySymbols.IsCoreType(i, "IValidator`1") || VerticallySymbols.IsCoreType(i, "IAsyncValidator`1"));
         return contract.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
     }
+
+    private void OptIn() => Volatile.Write(ref _optedIn, 1);
 
     private sealed record SlicesMethodScope(IMethodSymbol Method, string? NamespaceFilter);
 }

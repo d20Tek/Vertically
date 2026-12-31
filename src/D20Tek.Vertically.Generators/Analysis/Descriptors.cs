@@ -42,7 +42,8 @@ internal static class Descriptors
         "Feature '{0}' needs a public parameterless constructor, because Vertically creates it to call Register",
         Category,
         DiagnosticSeverity.Error,
-        isEnabledByDefault: true);
+        isEnabledByDefault: true,
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
 
     public static readonly DiagnosticDescriptor NeverRegistered = new(
         "VERT005",
@@ -50,7 +51,8 @@ internal static class Descriptors
         "'{0}' is nested in feature '{1}', but {2}",
         Category,
         DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
+        isEnabledByDefault: true,
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
 
     public static readonly DiagnosticDescriptor NoHandler = new(
         "VERT006",

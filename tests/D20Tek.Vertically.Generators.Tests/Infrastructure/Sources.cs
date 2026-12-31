@@ -119,6 +119,27 @@ internal static class Sources
         }
         """;
 
+    /// <summary>
+    /// A partial feature without <c>Register</c>, in a namespace of its own, which opts a project in to
+    /// generated registration without causing a diagnostic or touching the types under test.
+    /// </summary>
+    public const string OptInSignal =
+        """
+        namespace OptIn
+        {
+            public sealed partial class Signal : IFeature
+            {
+                public sealed record Command : ICommand<int>;
+
+                public sealed class Handler : ICommandHandler<Command, int>
+                {
+                    public Task<Result<int>> HandleAsync(Command command, CancellationToken cancellationToken = default) =>
+                        Task.FromResult(Result<int>.Success(1));
+                }
+            }
+        }
+        """;
+
     /// <summary>A command handler body that does nothing useful, for brevity in snippets.</summary>
     public static string CommandHandler(string name, string command, string result, string modifiers = "public sealed") =>
         $$"""

@@ -64,11 +64,13 @@ internal static class GeneratorHarness
     /// Runs the generator, then <see cref="SliceAnalyzer"/> over the result, the way a build does, and
     /// returns the analyzer's diagnostics as <c>"ID: message"</c> in source order. Compiler errors fail
     /// the test unless <paramref name="allowCompilerErrors"/> is set, so a quiet result can't come from
-    /// code that didn't compile.
+    /// code that didn't compile. The analyzer reports nothing for a project that hasn't opted in, so
+    /// unless <paramref name="optIn"/> is false, <see cref="Sources.OptInSignal"/> is added; otherwise a
+    /// quiet result could come from the gate rather than the rule under test.
     /// </summary>
-    public static async Task<string[]> AnalyzeAsync(string source, bool allowCompilerErrors = false)
+    public static async Task<string[]> AnalyzeAsync(string source, bool allowCompilerErrors = false, bool optIn = true)
     {
-        var output = Run(source);
+        var output = optIn ? Run(source, Sources.OptInSignal) : Run(source);
         if (!allowCompilerErrors)
         {
             var errors = output.Compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();

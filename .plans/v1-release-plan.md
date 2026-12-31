@@ -52,13 +52,17 @@ that uses their attributes.
   with no `Register` writes that `Register`. The slice types are combined into the `[RegisterSlices]` output only,
   and with no such method the driver never asks for them, so a project that hasn't opted in runs the syntax filters
   and does no semantic work. Step 1 locks this in with tests instead of adding a boolean gate.
-- **Analyzer gate.** The analyzer runs on the compilation that already includes generator output, so opting in is
-  visible to it: an attributed method, or a feature whose `Register` carries the generator's
-  `[GeneratedCode("D20Tek.Vertically.Generators", ...)]` attribute. That can't be known cheaply at compilation
-  start, because the signals can be on any type. Instead, buffer every diagnostic other than VERT010 in
-  `ProjectSlices` (most rules already report from the compilation-end action) and report the buffer at compilation
-  end only if an opt-in signal was seen. The per-type rule (no feature constructor), the hand-written `Register`
-  checks and VERT007 currently report immediately and move into the buffer. Measure the extra cost on IssueTracker.
+- **Analyzer gate.** The signals can be on any type, so they aren't known until compilation end. `ProjectSlices`
+  sets an opted-in flag when it sees a `[RegisterSlices]` or `[RegisterBehavior]` attribute (even on a misdeclared
+  method) or a partial feature that leaves `Register` to the generator (even one a non-partial container blocks).
+  Its compilation-end action reports nothing unless the flag is set. Diagnostics whose own cause is a signal
+  (VERT007, VERT008, VERT012) stay immediate, because a signal is present by definition. VERT004 and VERT005 can
+  fire without a signal, so they're held until compilation end and now carry the `CompilationEnd` tag. VERT010
+  isn't gated. The analyzer already did all of this work; the gate only drops reports, so there's no extra cost
+  to measure.
+- **IDE effect.** Visual Studio shows compilation-end diagnostics on build, or live only with full solution
+  analysis on. VERT004 (no feature constructor) and VERT005 (nested type never registered) used to appear while
+  typing and now appear on build. VERT007, 008 and 012 are unchanged.
 - **Packing.** Core is multi-targeted; the analyzer is `netstandard2.0`. Reference the generator project from
   core with `ReferenceOutputAssembly="false"` and pack its DLL once into `analyzers/dotnet/cs`, not per target
   framework. Keep the `Microsoft.CodeAnalysis.CSharp` 4.12.0 pin. Any SDK that builds `net9.0` can load it.
@@ -90,6 +94,14 @@ that uses their attributes.
    inputs all opt in. 372 tests pass; the generator assembly is at 100% line and branch coverage.
 2. Add the gate to the analyzer by buffering diagnostics until compilation end. Give each rule a negative test (no
    opt-in signal, no diagnostic) and keep its positive test. Give VERT010 a test that it still fires without one.
+   **Result:** as described under Analyzer gate. Only VERT001, 004, 005 and 006 can fire without a signal, so
+   `AnalyzerOptInTests` checks one project that breaks all four: it reports nothing when not opted in, only VERT010
+   for its reflection-based calls, and all four rules with each of five signals added alone ([RegisterSlices],
+   [RegisterBehavior], a partial feature, a partial feature in a non-partial container, a misdeclared
+   [RegisterSlices] method). The other rules need a signal to fire at all. `GeneratorHarness.AnalyzeAsync` now adds
+   a neutral partial feature (`Sources.OptInSignal`) unless told not to, so the existing tests that expect no
+   diagnostic still test their rule and not the gate. 379 tests pass; the touched analyzer files are at 100% line
+   and branch coverage.
 3. Pack the generator into the core package, and stop packing the generator project.
 4. Repeat the packaging checks above.
 5. Update the samples and tests that reference the generator as an analyzer project.
