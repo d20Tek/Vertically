@@ -11,7 +11,7 @@
 ### 1. Bundle the generator into the core package
 
 #### Status
-Proposed. Not started.
+Implemented on branch `feature/bundle-generators` (steps 1 to 7), including the Visual Studio check from step 4.
 
 #### Motivation
 `D20Tek.Vertically.Generators` ships as its own package (source generator design, section 3.7). That has three
@@ -128,8 +128,8 @@ that uses their attributes.
 
    The project with no opt-in built cleanly with every warning an error, and with no `WarningsNotAsErrors`. The
    opted-in projects let VERT005 through as a warning; a rebuild of one with that exception removed failed on
-   VERT005, so the probe is real. The forwarding-package check was dropped from the plan. Not checked yet: Visual
-   Studio.
+   VERT005, so the probe is real. The forwarding-package check was dropped from the plan. Visual Studio was
+   checked by hand afterwards and behaved as expected.
 5. Update the samples and tests that reference the generator as an analyzer project.
    **Result:** the references stay. Inside the repo the samples and tests reference core as a project, and a
    project reference doesn't pass analyzers on, so `AotCli`, `IssueTracker.Application` and the generator tests
@@ -154,6 +154,10 @@ that uses their attributes.
    `introduction.md`, which the plan didn't list. 379 tests pass and the build has no warnings.
 7. Update `CLAUDE.md`, and add a note to the source generator design (section 3.7 and the decision log) that this
    plan supersedes it.
+   **Result:** `CLAUDE.md` describes the generator as bundled into core and opt-in, how the generator and analyzer
+   gates work, why repo projects still reference the generator project, and the `optIn` default in
+   `GeneratorHarness.AnalyzeAsync`. The source generator design marks section 3.7, its status line and the
+   decision log row as superseded by this item. Docs only; the build and tests are unchanged from step 6.
 
 #### Source references
 - Separate-package decision: `.plans/source-generator-design.md`, section 3.7
