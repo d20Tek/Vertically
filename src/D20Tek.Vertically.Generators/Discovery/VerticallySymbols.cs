@@ -26,6 +26,10 @@ internal static class VerticallySymbols
     public static bool IsFeature(INamedTypeSymbol type) =>
         type.AllInterfaces.Any(static i => IsCoreType(i, "IFeature"));
 
+    /// <summary>The type is a command or a query.</summary>
+    public static bool IsRequest(INamedTypeSymbol type) =>
+        type.AllInterfaces.Any(static i => IsCoreType(i, "ICommand`1") || IsCoreType(i, "IQuery`1"));
+
     public static bool IsValidator(INamedTypeSymbol type) =>
         type.AllInterfaces.Any(static i => IsCoreType(i, "IValidator`1") || IsCoreType(i, "IAsyncValidator`1"));
 
@@ -68,37 +72,56 @@ internal static class VerticallySymbols
         type.GetAttributes().Any(static a => IsInNamespace(a.AttributeClass, "ObsoleteAttribute", "System"));
 
     /// <summary>
-    /// The type can be referenced from generated code in another class of the same assembly without
-    /// errors or warnings: it and every containing type and type argument are public or internal,
-    /// and none is file-local or <see cref="ObsoleteAttribute"/>, which would raise CS0612, CS0618,
+    /// The method was written by this generator, which marks everything it emits with
+    /// <c>[GeneratedCode("D20Tek.Vertically.Generators", ...)]</c>. The analyzer sees generated
+    /// members; the generator never does.
+    /// </summary>
+    public static bool IsGeneratedByVertically(IMethodSymbol method) =>
+        method.GetAttributes().Any(static a =>
+            IsInNamespace(a.AttributeClass, "GeneratedCodeAttribute", "System", "CodeDom", "Compiler") &&
+            a.ConstructorArguments.FirstOrDefault().Value is "D20Tek.Vertically.Generators");
+
+    /// <summary>
+    /// Whether generated code in another class of the same assembly can name the type without errors
+    /// or warnings: it and every containing type and type argument must be public or internal, and
+    /// none may be file-local or <see cref="ObsoleteAttribute"/>, which would raise CS0612, CS0618,
     /// or CS0619 inside the generated file.
     /// Type parameters can't be named outside their declaration, and a class can't implement an
-    /// interface over <c>dynamic</c> or a pointer, so every other kind of type is rejected.
+    /// interface over <c>dynamic</c> or a pointer, so every other kind of type is unnameable.
     /// </summary>
-    public static bool IsReferenceable(ITypeSymbol type) => type switch
+    public static ReferenceProblem GetReferenceProblem(ITypeSymbol type) => type switch
     {
-        IArrayTypeSymbol array => IsReferenceable(array.ElementType),
-        INamedTypeSymbol named => IsReferenceable(named),
-        _ => false,
+        IArrayTypeSymbol array => GetReferenceProblem(array.ElementType),
+        INamedTypeSymbol named => GetReferenceProblem(named),
+        _ => ReferenceProblem.Unnameable,
     };
 
-    private static bool IsReferenceable(INamedTypeSymbol type)
-    {
-        if (type.TypeKind == TypeKind.Error) return false;
+    /// <summary>The worse of two problems.</summary>
+    public static ReferenceProblem Worst(ReferenceProblem first, ReferenceProblem second) =>
+        first > second ? first : second;
 
+    private static ReferenceProblem GetReferenceProblem(INamedTypeSymbol type)
+    {
+        if (type.TypeKind == TypeKind.Error) return ReferenceProblem.Unnameable;
+
+        var problem = ReferenceProblem.None;
         for (var current = type; current is not null; current = current.ContainingType)
         {
             if (current.IsFileLocal ||
-                current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal) ||
-                IsObsolete(current))
+                current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
             {
-                return false;
+                problem = Worst(problem, ReferenceProblem.Inaccessible);
             }
 
-            if (!current.TypeArguments.All(IsReferenceable)) return false;
+            if (IsObsolete(current)) problem = Worst(problem, ReferenceProblem.Obsolete);
+
+            foreach (var argument in current.TypeArguments)
+            {
+                problem = Worst(problem, GetReferenceProblem(argument));
+            }
         }
 
-        return true;
+        return problem;
     }
 
     private static bool IsInNamespace(ITypeSymbol? type, string metadataName, params string[] namespaceParts)

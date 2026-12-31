@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace D20Tek.Vertically.Generators.Tests.Infrastructure;
 
@@ -51,6 +52,39 @@ internal static class GeneratorHarness
             .Skip(compilation.SyntaxTrees.Length)
             .ToDictionary(t => Path.GetFileName(t.FilePath), t => t.GetText().ToString());
         return new GeneratorOutput(generated, output);
+    }
+
+    /// <summary>
+    /// Runs the generator, then <see cref="SliceAnalyzer"/> over the result, the way a build does, and
+    /// returns the analyzer's diagnostics as <c>"ID: message"</c> in source order. Compiler errors fail
+    /// the test unless <paramref name="allowCompilerErrors"/> is set, so a quiet result can't come from
+    /// code that didn't compile.
+    /// </summary>
+    public static async Task<string[]> AnalyzeAsync(string source, bool allowCompilerErrors = false)
+    {
+        var output = Run(source);
+        if (!allowCompilerErrors)
+        {
+            var errors = output.Compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+            Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors.Select(e => e.ToString())));
+        }
+
+        var exceptions = new List<Exception>();
+        var analyzers = output.Compilation.WithAnalyzers(
+            [new SliceAnalyzer()],
+            new CompilationWithAnalyzersOptions(
+                new AnalyzerOptions([]),
+                (exception, _, _) => exceptions.Add(exception),
+                concurrentAnalysis: true,
+                logAnalyzerExecutionTime: false));
+        var diagnostics = await analyzers.GetAnalyzerDiagnosticsAsync();
+        Assert.IsEmpty(exceptions, string.Join(Environment.NewLine, exceptions));
+
+        return [.. diagnostics
+            .OrderBy(d => d.Location.SourceTree?.FilePath, StringComparer.Ordinal)
+            .ThenBy(d => d.Location.SourceSpan.Start)
+            .ThenBy(d => d.Id, StringComparer.Ordinal)
+            .Select(d => $"{d.Id}: {d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}")];
     }
 
     /// <summary>Asserts the compilation, including generated code, has no warnings or errors.</summary>

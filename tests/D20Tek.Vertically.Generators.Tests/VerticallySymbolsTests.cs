@@ -25,13 +25,13 @@ public sealed class VerticallySymbolsTests
     }
 
     [TestMethod]
-    public void IsReferenceable_TypeParameter_ReturnsFalse()
+    public void GetReferenceProblem_TypeParameter_IsUnnameable()
     {
         // Arrange
         var compilation = GeneratorHarness.CreateCompilation([]);
         var typeParameter = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1")!.TypeParameters[0];
 
         // Act - Assert
-        Assert.IsFalse(VerticallySymbols.IsReferenceable(typeParameter));
+        Assert.AreEqual(ReferenceProblem.Unnameable, VerticallySymbols.GetReferenceProblem(typeParameter));
     }
 }

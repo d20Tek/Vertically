@@ -1,3 +1,4 @@
+using D20Tek.Vertically.Generators.Discovery;
 using D20Tek.Vertically.Generators.Models;
 
 namespace D20Tek.Vertically.Generators.Emit;
@@ -13,7 +14,7 @@ internal static class SlicesMethodEmitter
     /// </summary>
     public static string Emit(SlicesMethod method, EquatableArray<SliceType> sliceTypes)
     {
-        var selected = sliceTypes.Where(t => IsInScope(t, method.NamespaceFilter)).ToList();
+        var selected = sliceTypes.Where(t => SlicesMethodDiscovery.IsInScope(t.Namespace, method.NamespaceFilter)).ToList();
         var lines = selected
             .Where(static t => t.IsFeature)
             .Select(static t => $"AddFeature<{t.TypeName}>()")
@@ -41,9 +42,4 @@ internal static class SlicesMethodEmitter
             GeneratedFile.CloseBlock(writer);
         });
     }
-
-    private static bool IsInScope(SliceType type, string? namespaceFilter) =>
-        namespaceFilter is null ||
-        type.Namespace == namespaceFilter ||
-        type.Namespace.StartsWith(namespaceFilter + ".", StringComparison.Ordinal);
 }

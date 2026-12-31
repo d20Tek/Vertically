@@ -63,16 +63,12 @@ internal static class SliceTypeDiscovery
     /// </summary>
     public static SliceType? Describe(INamedTypeSymbol type)
     {
-        if (!VerticallySymbols.IsConcreteClass(type) || VerticallySymbols.IsExcluded(type)) return null;
-
-        var isFeature = VerticallySymbols.IsFeature(type);
-        var isValidator = VerticallySymbols.IsValidator(type);
-        var handlers = GetHandlerInterfaces(type);
-        if (!isFeature && !isValidator && handlers.Count == 0) return null;
-
-        if (!VerticallySymbols.IsReferenceable(type)) return null;
-        if (handlers.Any(static h => !h.TypeArguments.All(VerticallySymbols.IsReferenceable))) return null;
-        if (isFeature && !HasPublicParameterlessConstructor(type)) return null;
+        if (!IsSliceType(type, out var isFeature, out var isValidator, out var handlers) ||
+            GetReferenceProblem(type, handlers) != ReferenceProblem.None ||
+            (isFeature && !HasPublicParameterlessConstructor(type)))
+        {
+            return null;
+        }
 
         return new SliceType(
             type.ToDisplayString(VerticallySymbols.TypeNameFormat),
@@ -82,6 +78,35 @@ internal static class SliceTypeDiscovery
             IsOwnedByFeature(type),
             DescribeContracts(handlers));
     }
+
+    /// <summary>
+    /// The type is what assembly scanning registers: a concrete, non-excluded feature, handler, or
+    /// validator, whether or not generated code can name it.
+    /// </summary>
+    public static bool IsSliceType(
+        INamedTypeSymbol type,
+        out bool isFeature,
+        out bool isValidator,
+        out List<INamedTypeSymbol> handlers)
+    {
+        isFeature = false;
+        isValidator = false;
+        handlers = [];
+        if (!VerticallySymbols.IsConcreteClass(type) || VerticallySymbols.IsExcluded(type)) return false;
+
+        isFeature = VerticallySymbols.IsFeature(type);
+        isValidator = VerticallySymbols.IsValidator(type);
+        handlers = GetHandlerInterfaces(type);
+        return isFeature || isValidator || handlers.Count > 0;
+    }
+
+    /// <summary>The worst problem naming the type, or a type its handler contracts name, from generated code.</summary>
+    public static ReferenceProblem GetReferenceProblem(INamedTypeSymbol type, List<INamedTypeSymbol> handlers) =>
+        handlers
+            .SelectMany(static h => h.TypeArguments)
+            .Aggregate(
+                VerticallySymbols.GetReferenceProblem(type),
+                static (problem, argument) => VerticallySymbols.Worst(problem, VerticallySymbols.GetReferenceProblem(argument)));
 
     /// <summary>The closed command and query handler interfaces the type implements.</summary>
     public static List<INamedTypeSymbol> GetHandlerInterfaces(INamedTypeSymbol type) =>
@@ -99,11 +124,15 @@ internal static class SliceTypeDiscovery
             .ThenBy(static c => c.RequestType, StringComparer.Ordinal)
             .ThenBy(static c => c.ResultType, StringComparer.Ordinal)]);
 
-    private static bool HasPublicParameterlessConstructor(INamedTypeSymbol type) =>
+    /// <summary>Vertically creates features with <c>new()</c>, so they need this constructor (VERT004).</summary>
+    public static bool HasPublicParameterlessConstructor(INamedTypeSymbol type) =>
         type.InstanceConstructors.Any(static c => c.Parameters.Length == 0 && c.DeclaredAccessibility == Accessibility.Public);
 
-    // Matches the scan, which skips types nested inside any concrete feature it runs.
-    private static bool IsOwnedByFeature(INamedTypeSymbol type)
+    /// <summary>
+    /// The type is nested in a concrete feature, which registers it. Matches the scan, which skips
+    /// such types.
+    /// </summary>
+    public static bool IsOwnedByFeature(INamedTypeSymbol type)
     {
         for (var current = type.ContainingType; current is not null; current = current.ContainingType)
         {

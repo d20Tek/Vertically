@@ -8,8 +8,11 @@ namespace D20Tek.Vertically.Generators.Discovery;
 /// <summary>Describes the partial type declarations a generated member is written into.</summary>
 internal static class TypeDeclarations
 {
-    /// <summary>Every declaration of the type and of its containing types has the <c>partial</c> modifier.</summary>
-    public static bool AreAllPartial(INamedTypeSymbol type, CancellationToken cancellationToken)
+    /// <summary>
+    /// The type, or the innermost containing type, that has a declaration without the <c>partial</c>
+    /// modifier, or <see langword="null"/> when every declaration is partial.
+    /// </summary>
+    public static INamedTypeSymbol? FindNonPartial(INamedTypeSymbol type, CancellationToken cancellationToken)
     {
         for (var current = type; current is not null; current = current.ContainingType)
         {
@@ -17,11 +20,11 @@ internal static class TypeDeclarations
             foreach (var reference in current.DeclaringSyntaxReferences)
             {
                 var typeDeclaration = (TypeDeclarationSyntax)reference.GetSyntax(cancellationToken);
-                if (!typeDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword)) return false;
+                if (!typeDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword)) return current;
             }
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>The type or one of its containing types has type parameters.</summary>
