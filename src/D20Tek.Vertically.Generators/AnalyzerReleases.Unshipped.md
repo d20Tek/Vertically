@@ -14,5 +14,6 @@ VERT006 | Vertically | Info | Request has no handler
 VERT007 | Vertically | Error | Registration method has the wrong shape
 VERT008 | Vertically | Warning | Generated Register has nothing to register
 VERT009 | Vertically | Warning | Namespace filter matches nothing
+VERT010 | Vertically | Info | Reflection-based registration has a generated alternative
 VERT011 | Vertically | Warning | Obsolete slice type is not registered
 VERT012 | Vertically | Warning | Feature's containing type is not partial

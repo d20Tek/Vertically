@@ -208,6 +208,7 @@ A minimal console application that validates Vertically under full trimming and 
 - `PrintMessage` has a validator, a handler, and a closed custom pipeline behavior. Its hand-written `Register` uses the typed `AddCommandHandler<THandler, TCommand, TResult>()` overload and `Add<TBehavior>()`.
 - `CountWords` is a `partial` feature with a private validator and handler. The D20Tek.Vertically.Generators source generator writes its `Register`.
 - A `[RegisterSlices]` method, `AddAotCliSlices()`, is implemented by the generator with one typed `AddFeature<TFeature>()` call per feature, so no reflection-based composition is used.
+- A `[RegisterBehavior]` method, `AddAudit()`, adds the open generic `AuditBehavior<,>` as a global behavior. The generator closes it over each request at build time instead of calling `MakeGenericType` at startup, and because its constraint limits it to commands, it wraps `PrintMessage` and skips `CountWords`.
 - Enables `ValidateOnBuild` and `ValidateScopes` on the service provider.
 - Publishes as a single native executable with `PublishAot=true`:
 

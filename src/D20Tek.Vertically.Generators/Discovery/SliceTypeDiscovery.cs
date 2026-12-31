@@ -102,10 +102,17 @@ internal static class SliceTypeDiscovery
 
     /// <summary>The worst problem naming the type, or a type its handler contracts name, from generated code.</summary>
     public static ReferenceProblem GetReferenceProblem(INamedTypeSymbol type, List<INamedTypeSymbol> handlers) =>
+        VerticallySymbols.Worst(VerticallySymbols.GetReferenceProblem(type), GetContractProblem(handlers));
+
+    /// <summary>
+    /// The worst problem naming the request and result types of the handler contracts from generated
+    /// code. A generated behavior map names only these, not the handler.
+    /// </summary>
+    public static ReferenceProblem GetContractProblem(IEnumerable<INamedTypeSymbol> handlers) =>
         handlers
             .SelectMany(static h => h.TypeArguments)
             .Aggregate(
-                VerticallySymbols.GetReferenceProblem(type),
+                ReferenceProblem.None,
                 static (problem, argument) => VerticallySymbols.Worst(problem, VerticallySymbols.GetReferenceProblem(argument)));
 
     /// <summary>The closed command and query handler interfaces the type implements.</summary>

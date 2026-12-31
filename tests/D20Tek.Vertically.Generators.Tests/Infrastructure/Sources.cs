@@ -138,4 +138,38 @@ internal static class Sources
                 throw new NotSupportedException();
         }
         """;
+
+    /// <summary>An open generic behavior that only calls the next step, with the given constraints.</summary>
+    public static string Behavior(string name, string constraints = "where TRequest : notnull where TResult : notnull") =>
+        $$"""
+        public sealed class {{name}}<TRequest, TResult> : IPipelineBehavior<TRequest, TResult>
+            {{constraints}}
+        {
+            public Task<Result<TResult>> HandleAsync(
+                TRequest request, RequestHandlerDelegate<TResult> next, CancellationToken cancellationToken = default) => next();
+        }
+        """;
+
+    /// <summary>
+    /// <c>[RegisterBehavior]</c> methods in namespace <c>App</c> for a behavior with no constraints
+    /// and one constrained to commands.
+    /// </summary>
+    public static readonly string AppBehaviors =
+        $$"""
+        namespace App
+        {
+            {{Behavior("Retry")}}
+
+            {{Behavior("CommandsOnly", "where TRequest : ICommand<TResult> where TResult : notnull")}}
+
+            public static partial class AppBehaviors
+            {
+                [RegisterBehavior(typeof(Retry<,>))]
+                public static partial IBehaviorRegistrationBuilder AddRetry(this IBehaviorRegistrationBuilder behaviors);
+
+                [RegisterBehavior(typeof(CommandsOnly<,>))]
+                public static partial IBehaviorRegistrationBuilder AddCommandsOnly(this IBehaviorRegistrationBuilder behaviors);
+            }
+        }
+        """;
 }

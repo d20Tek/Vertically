@@ -8,8 +8,9 @@ namespace D20Tek.Vertically.Generators;
 
 /// <summary>
 /// Implements <c>[RegisterSlices]</c> partial methods with typed, reflection-free calls that
-/// register the project's features, handlers, and validators, and writes the <c>Register</c>
-/// method of partial features that don't declare one.
+/// register the project's features, handlers, and validators, writes the <c>Register</c>
+/// method of partial features that don't declare one, and implements <c>[RegisterBehavior]</c>
+/// methods with a map of the behavior closed over each request.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerticallyGenerator : IIncrementalGenerator
@@ -21,6 +22,7 @@ public sealed class VerticallyGenerator : IIncrementalGenerator
         public const string AllSliceTypes = nameof(AllSliceTypes);
         public const string SlicesMethods = nameof(SlicesMethods);
         public const string FeatureBodies = nameof(FeatureBodies);
+        public const string BehaviorMethods = nameof(BehaviorMethods);
     }
 
     /// <inheritdoc />
@@ -66,5 +68,23 @@ public sealed class VerticallyGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(
             featureBodies,
             static (productionContext, body) => productionContext.AddSource(body.HintName, FeatureBodyEmitter.Emit(body)));
+
+        // Closing a behavior needs every handler symbol, so this step reruns on each compilation. It
+        // only exists when a [RegisterBehavior] method does, and its model is equatable, so the
+        // output is still cached.
+        var behaviorMethods = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                VerticallySymbols.RegisterBehaviorAttribute,
+                static (node, _) => node is MethodDeclarationSyntax,
+                static (attributeContext, _) => attributeContext)
+            .Combine(context.CompilationProvider)
+            .Select(static (input, cancellationToken) => BehaviorMethodDiscovery.Describe(input.Left, input.Right, cancellationToken))
+            .Where(static method => method is not null)
+            .Select(static (method, _) => method!)
+            .WithTrackingName(TrackingNames.BehaviorMethods);
+
+        context.RegisterSourceOutput(
+            behaviorMethods,
+            static (productionContext, method) => productionContext.AddSource(method.HintName, BehaviorMethodEmitter.Emit(method)));
     }
 }

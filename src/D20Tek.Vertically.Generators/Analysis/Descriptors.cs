@@ -64,7 +64,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor WrongShape = new(
         "VERT007",
         "Registration method has the wrong shape",
-        "[RegisterSlices] method '{0}' can't be generated: {1}",
+        "{0} method '{1}' can't be generated: {2}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -85,6 +85,14 @@ internal static class Descriptors
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+    public static readonly DiagnosticDescriptor ReflectionRegistration = new(
+        "VERT010",
+        "Reflection-based registration has a generated alternative",
+        "{0} uses reflection; a {1} method does the same with generated code that is trim- and AOT-safe",
+        Category,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor ObsoleteSlice = new(
         "VERT011",
@@ -114,6 +122,7 @@ internal static class Descriptors
         WrongShape,
         NothingToRegister,
         NamespaceMatchesNothing,
+        ReflectionRegistration,
         ObsoleteSlice,
         ContainerNotPartial,
     ];

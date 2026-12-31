@@ -8,6 +8,7 @@ services.AddVertically(builder =>
 {
     builder.AddAotCliSlices();
     builder.Behaviors.AddExceptionToResult()
+                     .AddAudit()
                      .AddValidation();
 });
 

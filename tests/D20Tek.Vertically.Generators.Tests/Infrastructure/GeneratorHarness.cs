@@ -15,6 +15,7 @@ internal static class GeneratorHarness
         global using System.Threading.Tasks;
         global using D20Tek.Functional;
         global using D20Tek.Vertically;
+        global using D20Tek.Vertically.Pipeline;
         global using D20Tek.Vertically.Registration;
         """;
 

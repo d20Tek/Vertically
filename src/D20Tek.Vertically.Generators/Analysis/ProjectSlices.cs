@@ -12,6 +12,7 @@ namespace D20Tek.Vertically.Generators.Analysis;
 internal sealed class ProjectSlices
 {
     private readonly ConcurrentBag<SlicesMethodScope> _methods = [];
+    private readonly ConcurrentBag<IMethodSymbol> _behaviorMethods = [];
     private readonly ConcurrentBag<INamedTypeSymbol> _sliceTypes = [];
     private readonly ConcurrentBag<INamedTypeSymbol> _requests = [];
     private readonly ConcurrentBag<Diagnostic> _obsoleteNestedSlices = [];
@@ -43,7 +44,7 @@ internal sealed class ProjectSlices
         AnalyzeGeneratedRegister(context, type);
         foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
         {
-            AnalyzeSlicesMethod(context, method);
+            AnalyzeRegistrationMethod(context, method);
         }
     }
 
@@ -52,16 +53,21 @@ internal sealed class ProjectSlices
     {
         ReportDuplicateHandlers(context);
         ReportUnhandledRequests(context);
-        foreach (var diagnostic in _obsoleteNestedSlices)
+
+        // A type nested in a partial feature can also be named by a behavior map, so report each once.
+        var diagnostics = new HashSet<Diagnostic>(_obsoleteNestedSlices);
+
+        // VERT002, 003, 009 and 011 only matter to types a generated method would name.
+        if (!_methods.IsEmpty || !_behaviorMethods.IsEmpty)
+        {
+            AddUndiscoverableSlices(context, diagnostics);
+            ReportUnmatchedNamespaces(context);
+        }
+
+        foreach (var diagnostic in diagnostics)
         {
             context.ReportDiagnostic(diagnostic);
         }
-
-        // VERT002, 003, 009 and 011 only matter to types a [RegisterSlices] method would register.
-        if (_methods.IsEmpty) return;
-
-        ReportUndiscoverableSlices(context);
-        ReportUnmatchedNamespaces(context);
     }
 
     // Partial features get a generated Register; report what it leaves out (VERT005, 008, 011, 012).
@@ -99,19 +105,37 @@ internal sealed class ProjectSlices
     }
 
     // Methods are inspected from their type: the definition part of a partial method carries the attribute.
-    private void AnalyzeSlicesMethod(SymbolAnalysisContext context, IMethodSymbol method)
+    private void AnalyzeRegistrationMethod(SymbolAnalysisContext context, IMethodSymbol method)
     {
-        var attribute = method.GetAttributes().FirstOrDefault(static a =>
-            VerticallySymbols.IsCoreType(a.AttributeClass, "RegisterSlicesAttribute"));
-        if (attribute is null) return;
-
-        if (SlicesMethodDiscovery.GetShapeProblem(method, context.CancellationToken) is { } problem)
+        foreach (var attribute in method.GetAttributes())
         {
-            context.ReportDiagnostic(Diagnostic.Create(Descriptors.WrongShape, method.Locations[0], method.Name, problem));
-            return;
+            if (VerticallySymbols.IsCoreType(attribute.AttributeClass, "RegisterSlicesAttribute"))
+            {
+                var problem = SlicesMethodDiscovery.GetShapeProblem(method, context.CancellationToken);
+                if (!ReportWrongShape(context, method, "[RegisterSlices]", problem))
+                {
+                    _methods.Add(new SlicesMethodScope(method, SlicesMethodDiscovery.GetNamespaceFilter(attribute)));
+                }
+            }
+            else if (VerticallySymbols.IsCoreType(attribute.AttributeClass, "RegisterBehaviorAttribute"))
+            {
+                var behaviorType = BehaviorMethodDiscovery.GetBehaviorType(attribute);
+                var problem = BehaviorMethodDiscovery.GetShapeProblem(method, behaviorType, context.CancellationToken);
+                if (!ReportWrongShape(context, method, "[RegisterBehavior]", problem))
+                {
+                    _behaviorMethods.Add(method);
+                }
+            }
         }
+    }
 
-        _methods.Add(new SlicesMethodScope(method, SlicesMethodDiscovery.GetNamespaceFilter(attribute)));
+    // VERT007: the generator leaves a misdeclared method unimplemented.
+    private static bool ReportWrongShape(SymbolAnalysisContext context, IMethodSymbol method, string attributeName, string? problem)
+    {
+        if (problem is null) return false;
+
+        context.ReportDiagnostic(Diagnostic.Create(Descriptors.WrongShape, method.Locations[0], attributeName, method.Name, problem));
+        return true;
     }
 
     // VERT001: the scan and the generator both throw at startup when two handlers share a service type.
@@ -145,21 +169,33 @@ internal sealed class ProjectSlices
         }
     }
 
-    // VERT002, 003 and 011 for the features and loose types a [RegisterSlices] method covers.
-    private void ReportUndiscoverableSlices(CompilationAnalysisContext context)
+    // VERT002, 003 and 011 for the features and loose types a [RegisterSlices] method covers, and for
+    // handlers whose request or result a [RegisterBehavior] method's map can't name.
+    private void AddUndiscoverableSlices(CompilationAnalysisContext context, HashSet<Diagnostic> diagnostics)
     {
-        foreach (var type in _sliceTypes.Where(IsCoveredBySlicesMethod))
+        var hasBehaviorMethods = !_behaviorMethods.IsEmpty;
+        foreach (var type in _sliceTypes)
         {
             SliceTypeDiscovery.IsSliceType(type, out var isFeature, out _, out var handlers);
-            if (!isFeature && SliceTypeDiscovery.IsOwnedByFeature(type)) continue;
-
-            if (!type.DeclaringSyntaxReferences.Any(reference => SliceTypeDiscovery.IsCandidate(reference.GetSyntax(context.CancellationToken))))
+            var problem = ReferenceProblem.None;
+            if (IsRegisteredBySlicesMethod(type, isFeature))
             {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.InheritedContract, type.Locations[0], type.Name, GetFirstContractName(type, isFeature, handlers)));
+                if (!type.DeclaringSyntaxReferences.Any(reference => SliceTypeDiscovery.IsCandidate(reference.GetSyntax(context.CancellationToken))))
+                {
+                    diagnostics.Add(Diagnostic.Create(
+                        Descriptors.InheritedContract, type.Locations[0], type.Name, GetFirstContractName(type, isFeature, handlers)));
+                }
+
+                problem = SliceTypeDiscovery.GetReferenceProblem(type, handlers);
             }
 
-            var descriptor = SliceTypeDiscovery.GetReferenceProblem(type, handlers) switch
+            // A behavior map names the request and result of every handler, wherever it is declared.
+            if (hasBehaviorMethods)
+            {
+                problem = VerticallySymbols.Worst(problem, SliceTypeDiscovery.GetContractProblem(handlers));
+            }
+
+            var descriptor = problem switch
             {
                 ReferenceProblem.Inaccessible => Descriptors.TooPrivate,
                 ReferenceProblem.Obsolete => Descriptors.ObsoleteSlice,
@@ -168,7 +204,7 @@ internal sealed class ProjectSlices
 
             if (descriptor is not null)
             {
-                context.ReportDiagnostic(Diagnostic.Create(descriptor, type.Locations[0], type.Name));
+                diagnostics.Add(Diagnostic.Create(descriptor, type.Locations[0], type.Name));
             }
         }
     }
@@ -190,6 +226,10 @@ internal sealed class ProjectSlices
             }
         }
     }
+
+    // Types nested in a feature are registered by the feature, not by the method.
+    private bool IsRegisteredBySlicesMethod(INamedTypeSymbol type, bool isFeature) =>
+        (isFeature || !SliceTypeDiscovery.IsOwnedByFeature(type)) && IsCoveredBySlicesMethod(type);
 
     private bool IsCoveredBySlicesMethod(INamedTypeSymbol type)
     {

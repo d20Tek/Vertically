@@ -154,4 +154,14 @@ public sealed class GeneratedRegistrationsTests
         Assert.IsNull(unscoped.Namespace);
         Assert.AreEqual("MyApp.Features.Issues", scoped.Namespace);
     }
+
+    [TestMethod]
+    public void RegisterBehaviorAttribute_KeepsBehaviorType()
+    {
+        // Arrange - Act
+        var attribute = new RegisterBehaviorAttribute(typeof(FirstBehavior<,>));
+
+        // Assert
+        Assert.AreEqual(typeof(FirstBehavior<,>), attribute.OpenGenericBehaviorType);
+    }
 }

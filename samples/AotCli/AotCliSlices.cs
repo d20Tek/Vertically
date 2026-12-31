@@ -3,7 +3,7 @@ using D20Tek.Vertically.Registration;
 
 namespace AotCli;
 
-/// <summary>Registers every slice in this project.</summary>
+/// <summary>Registers every slice in this project, and the project's custom behavior.</summary>
 public static partial class AotCliSlices
 {
     /// <summary>
@@ -14,4 +14,11 @@ public static partial class AotCliSlices
     /// </summary>
     [RegisterSlices]
     public static partial IVerticallyBuilder AddAotCliSlices(this IVerticallyBuilder builder);
+
+    /// <summary>
+    /// Adds <see cref="AuditBehavior{TRequest, TResult}"/> as a global behavior. The generator closes
+    /// it over each request in this project at build time, so no <c>MakeGenericType</c> runs.
+    /// </summary>
+    [RegisterBehavior(typeof(AuditBehavior<,>))]
+    public static partial IBehaviorRegistrationBuilder AddAudit(this IBehaviorRegistrationBuilder behaviors);
 }

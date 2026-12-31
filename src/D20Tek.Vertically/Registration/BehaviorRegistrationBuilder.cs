@@ -32,6 +32,9 @@ internal sealed class BehaviorRegistrationBuilder(VerticallyBuilder builder) : I
 
 	public IBehaviorRegistrationBuilder AddValidation() => AddGlobal(BuiltInBehaviorDescriptor.Validation);
 
+	internal void AddGenerated(Type openGenericBehaviorType, GeneratedBehaviorMap map) =>
+		_builder.AddGeneratedBehavior(openGenericBehaviorType, map);
+
 	private BehaviorRegistrationBuilder AddGlobal(BehaviorDescriptor descriptor)
 	{
 		_builder.AddGlobalBehavior(descriptor);

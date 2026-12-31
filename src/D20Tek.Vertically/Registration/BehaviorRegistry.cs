@@ -10,12 +10,39 @@ internal sealed class BehaviorRegistry
     private readonly List<BehaviorDescriptor> _globalBehaviors = [];
     private readonly Dictionary<Type, List<BehaviorPlacement>> _handlerBehaviors = [];
 
+    /// <summary>
+    /// Adds a global behavior once per identity. A generated behavior already in the list is replaced
+    /// in place, because the descriptor being added covers every request.
+    /// </summary>
     internal void AddGlobal(BehaviorDescriptor behavior)
     {
-        if (!_globalBehaviors.Exists(b => b.Identity == behavior.Identity))
+        var index = _globalBehaviors.FindIndex(b => b.Identity == behavior.Identity);
+        if (index < 0)
         {
             _globalBehaviors.Add(behavior);
         }
+        else if (_globalBehaviors[index] is GeneratedBehaviorDescriptor)
+        {
+            _globalBehaviors[index] = behavior;
+        }
+    }
+
+    /// <summary>
+    /// Adds the requests in a generated map to the behavior with that identity. The first call fixes
+    /// the behavior's position; later calls, such as one from another project, only add requests. If
+    /// the behavior was added another way, that version already covers every request and the map is
+    /// ignored.
+    /// </summary>
+    internal void AddGenerated(Type openGenericBehaviorType, GeneratedBehaviorMap map)
+    {
+        var existing = _globalBehaviors.Find(b => b.Identity == openGenericBehaviorType);
+        if (existing is null)
+        {
+            existing = new GeneratedBehaviorDescriptor(openGenericBehaviorType);
+            _globalBehaviors.Add(existing);
+        }
+
+        (existing as GeneratedBehaviorDescriptor)?.Merge(map);
     }
 
     internal void AddForHandler(Type requestType, BehaviorPlacement placement)

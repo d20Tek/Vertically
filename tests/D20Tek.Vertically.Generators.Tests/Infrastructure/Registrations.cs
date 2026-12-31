@@ -28,12 +28,18 @@ internal static class Registrations
     public static void Scan(IVerticallyBuilder builder, Assembly assembly) =>
         builder.Handlers.RegisterFromAssembly(assembly);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Tests compare against the reflection form on purpose.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Tests compare against the reflection form on purpose.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Tests compare against the reflection form on purpose.")]
+    public static void AddOpenGeneric(IVerticallyBuilder builder, Type openGenericBehaviorType) =>
+        builder.Behaviors.Add(openGenericBehaviorType);
+
     /// <summary>Scan reports <c>Scan</c> for loose types where the generator reports <c>Generated</c>.</summary>
     public static string[] AsGenerated(string[] scanned) =>
         [.. scanned.Select(r => r.Replace($"[{RegistrationSource.Scan}]", $"[{RegistrationSource.Generated}]")).Order(StringComparer.Ordinal)];
 
-    /// <summary>Calls a generated <c>[RegisterSlices]</c> method loaded from an in-memory assembly.</summary>
-    public static void Invoke(Assembly assembly, string typeName, string methodName, IVerticallyBuilder builder)
+    /// <summary>Calls a generated registration method loaded from an in-memory assembly.</summary>
+    public static void Invoke(Assembly assembly, string typeName, string methodName, object builder)
     {
         var method = assembly.GetType(typeName, throwOnError: true)!
             .GetMethod(methodName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;

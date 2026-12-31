@@ -10,6 +10,8 @@ internal static class VerticallySymbols
 {
     public const string RegisterSlicesAttribute = "D20Tek.Vertically.RegisterSlicesAttribute";
 
+    public const string RegisterBehaviorAttribute = "D20Tek.Vertically.RegisterBehaviorAttribute";
+
     /// <summary>The simple names a class must spell in its own base list to be considered.</summary>
     public static readonly string[] ContractNames =
         ["IFeature", "ICommandHandler", "IQueryHandler", "IValidator", "IAsyncValidator"];
@@ -22,6 +24,10 @@ internal static class VerticallySymbols
 
     public static bool IsRegistrationType(ITypeSymbol? type, string metadataName) =>
         IsInNamespace(type, metadataName, "D20Tek", "Vertically", "Registration");
+
+    /// <summary>The type is <c>IPipelineBehavior&lt;TRequest, TResult&gt;</c>, open or closed.</summary>
+    public static bool IsPipelineBehavior(ITypeSymbol type) =>
+        IsInNamespace(type, "IPipelineBehavior`2", "D20Tek", "Vertically", "Pipeline");
 
     public static bool IsFeature(INamedTypeSymbol type) =>
         type.AllInterfaces.Any(static i => IsCoreType(i, "IFeature"));

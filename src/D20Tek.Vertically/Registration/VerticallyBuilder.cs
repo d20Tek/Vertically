@@ -89,6 +89,9 @@ internal sealed class VerticallyBuilder : IVerticallyBuilder
     internal void AddGlobalBehavior(BehaviorDescriptor descriptor) =>
         _behaviorRegistry.AddGlobal(descriptor);
 
+    internal void AddGeneratedBehavior(Type openGenericBehaviorType, GeneratedBehaviorMap map) =>
+        _behaviorRegistry.AddGenerated(openGenericBehaviorType, map);
+
     internal void AddHandlerBehavior(Type requestType, BehaviorPlacement placement) =>
         _behaviorRegistry.AddForHandler(requestType, placement);
 

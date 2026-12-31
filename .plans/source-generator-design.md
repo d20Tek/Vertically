@@ -296,7 +296,8 @@ What follows from 3 and 4:
 - A request with no entry throws at startup and names the behavior, the request and the fix. It must never be
   skipped quietly, because the missing behavior could be authorization.
 - If the same open generic was already added with `Add(Type)`, the generated map is ignored. The reflection
-  version already covers every request.
+  version already covers every request. Settled in step 7: in the other order, `Add(Type)` (or the built-in
+  method for a built-in behavior) replaces the generated descriptor in place, so both orders give the same result.
 
 ### Behaviors with narrower constraints
 
@@ -561,6 +562,36 @@ Convert the IssueTracker slices to partial features, but leave `PrintMessage` in
 - `AotCli` pinned `Microsoft.DotNet.ILCompiler` to 10.0.15 to avoid a vulnerable default in SDK 10.0.402. A pinned
   compiler fails to publish whenever the SDK's runtime pack is newer, as it already was on SDK 11.0.101 (runtime
   10.0.16), so the pin is removed and the SDK supplies a matching compiler. CI installs the latest 10.0 SDK.
+
+**Step 7 results.**
+- Core: `RegisterBehaviorAttribute`, `GeneratedRegistrations.AddBehavior`, `GeneratedBehaviorMap` (`Add` and `Skip`),
+  `GeneratedBehaviorDescriptor` and `BehaviorRegistry.AddGenerated`, as in sections 4 and 7. `AddBehavior` throws
+  `ArgumentException` for a builder that `AddVertically` didn't supply, because nothing else can hold the map.
+- The map has one entry per request and result pair named by a handler contract in the project: concrete, not
+  excluded, at any depth, including handlers nested in features and handlers that only inherit their contract
+  (the generator walks the compilation's symbols, so the base-list rule from 3.5 doesn't apply). Pairs generated
+  code can't name are left out. Closed forms come first, then skips, each sorted by request and result.
+- The behavior type must be a non-abstract open generic class with two type parameters and no generic containing
+  type, implementing `IPipelineBehavior<TRequest, TResult>` with its own parameters in that order, which is what
+  `Add(Type)` assumes. Anything else is VERT007.
+- The constraint check handles `class`, `struct` (not `Nullable<T>`), `unmanaged`, `new()` and constraint types,
+  substituting through arrays and generic containing types. Nullability is ignored, since it only warns.
+- With no handlers the method still calls `AddBehavior`, so the behavior is placed and a request from another
+  project fails at startup with the fix in the message.
+- Analyzer: VERT007 covers `[RegisterBehavior]`, and its message now names the attribute. When a project has a
+  `[RegisterBehavior]` method, VERT002 and VERT011 also report handlers whose request or result the map can't name,
+  wherever they are declared; a type already reported for a generated `Register` is reported once.
+- VERT010 (Info) reports `RegisterFromAssembly(ies)` when an argument is `typeof(T).Assembly` for a type in the same
+  project, and `Behaviors.Add(typeof(X<,>))` when `X` passes the behavior-type check and isn't a built-in. Arguments
+  it can't see through, such as a variable, stay quiet. It fires on `AddIssueTrackerApplication`, which scans on
+  purpose; as an Info diagnostic it shows in the IDE and doesn't affect the build.
+- `AotCli` adds `AuditBehavior<,>`, constrained to commands, through a generated `AddAudit()`. The native AOT publish
+  has no warnings, the behavior wraps `PrintMessage` and is skipped for `CountWords`, and the CI job checks both.
+- Where this document was wrong or vague: VERT007's message named only `[RegisterSlices]`; VERT010's trigger
+  ("where the generated form would work") needed the definition above; the reverse order of `Add(Type)` and a
+  generated map wasn't specified (see section 7); and `Satisfies` in the prototype didn't substitute through arrays
+  or generic containing types. A handler marked `[ExcludeFromRegistration]` but registered by hand gets no entry,
+  so it throws at startup when a generated behavior applies; the message names the fix.
 
 **Step 8 details.**
 - `docs/`: a new `source-generation.md` covering `[RegisterSlices]`, partial features, `[RegisterBehavior]` and every
