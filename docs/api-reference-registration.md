@@ -91,7 +91,7 @@ Fluent scope for configuring behaviors on a single handler, opened via `ForComma
 | `Feature` | Registered via an `IFeature`'s `Register` call (phase 1 discovery). |
 | `Scan` | Discovered by the loose assembly scan (phase 2 discovery). |
 | `Manual` | Registered explicitly via `IHandlerRegistrationBuilder` (e.g. `AddCommandHandler<THandler>()`, `AddQueryHandler<THandler>()`, `AddValidator<TValidator>()`). |
-| `Generated` | Registered by a method the `D20Tek.Vertically.Generators` source generator implemented, such as a `[RegisterSlices]` method. Registrations made by a feature that the method adds are tagged `Feature`. |
+| `Generated` | Registered by a method the source generator implemented, such as a `[RegisterSlices]` method. Registrations made by a feature that the method adds are tagged `Feature`. |
 
 ## HandlerRegistrationInfo
 
@@ -127,7 +127,7 @@ Fluent scope for configuring behaviors on a single handler, opened via `ForComma
 
 ## GeneratedRegistrations
 
-`static class GeneratedRegistrations` and `sealed class GeneratedBehaviorMap` are the entry points that code emitted by the `D20Tek.Vertically.Generators` source generator calls. They are public only so generated code can reach them, and are hidden from IntelliSense with `[EditorBrowsable(EditorBrowsableState.Never)]`. Declare `[RegisterSlices]` and `[RegisterBehavior]` methods instead of calling them; see [Source Generation](source-generation.md).
+`static class GeneratedRegistrations` and `sealed class GeneratedBehaviorMap` are the entry points that code emitted by the source generator calls. They are public only so generated code can reach them, and are hidden from IntelliSense with `[EditorBrowsable(EditorBrowsableState.Never)]`. Declare `[RegisterSlices]` and `[RegisterBehavior]` methods instead of calling them; see [Source Generation](source-generation.md).
 
 | Member | Description |
 |---|---|

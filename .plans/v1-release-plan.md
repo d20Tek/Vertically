@@ -140,6 +140,18 @@ that uses their attributes.
    no warnings.
 6. Update `README.md`, `docs/source-generation.md`, `docs/getting-started-detailed.md`, the core package
    description and `CHANGELOG.md`. Remove the instructions to install the generator package.
+   **Result:** `docs/source-generation.md` replaces Installation with "Turning It On": the three opt-in signals,
+   that a project without one gets no code and only VERT010, that the analyzers reach referencing projects but
+   stay quiet there, and the analyzer `ProjectReference` needed when core is referenced from source. Its
+   diagnostics section says only VERT010 ignores the gate, drops VERT004's "with or without the generator
+   methods", and lists VERT004 and VERT005 among the build-time rules. The `void` return explanation no longer
+   relies on a missing package. The README, introduction, getting-started guide and API reference no longer name
+   `D20Tek.Vertically.Generators`; the README's install section says the generator is included. The core package
+   description mentions the built-in, opt-in generator and analyzer, and its tags gain `source-generator` and
+   `aot`. `CHANGELOG.md` has an `[Unreleased]` entry: the generator moved into core, the old package is
+   deprecated, generation and diagnostics are opt-in, and VERT004 and VERT005 now report at compilation end.
+   The step also covered `api-reference.md`, `api-reference-core.md`, `api-reference-registration.md` and
+   `introduction.md`, which the plan didn't list. 379 tests pass and the build has no warnings.
 7. Update `CLAUDE.md`, and add a note to the source generator design (section 3.7 and the decision log) that this
    plan supersedes it.
 

@@ -45,11 +45,11 @@ A feature bundles a slice's command or query, handler, validator, and any slice-
 
 | Interface | Member | Return Type | Description |
 |---|---|---|---|
-| `IFeature` | `Register(IVerticallyBuilder builder)` | `void` | Registers this feature's handlers, validators, behaviors, and services against the supplied builder. Because static classes cannot implement interfaces, a feature is a non-static class whose `Command`/`Handler`/`Validator` types may still be nested inside it. For AOT and trim safety, use explicit generic registration and avoid nested assembly scans. With the `D20Tek.Vertically.Generators` package, a `partial` feature can leave out `Register` and the generator writes it; see [Source Generation](source-generation.md). |
+| `IFeature` | `Register(IVerticallyBuilder builder)` | `void` | Registers this feature's handlers, validators, behaviors, and services against the supplied builder. Because static classes cannot implement interfaces, a feature is a non-static class whose `Command`/`Handler`/`Validator` types may still be nested inside it. For AOT and trim safety, use explicit generic registration and avoid nested assembly scans. A `partial` feature can leave out `Register` and the source generator writes it; see [Source Generation](source-generation.md). |
 
 ## Registration Attributes
 
-These attributes control discovery and source-generated registration. `[RegisterSlices]` and `[RegisterBehavior]` take effect only when the `D20Tek.Vertically.Generators` package is installed; without it, the methods they mark have no implementation and the build fails. See [Source Generation](source-generation.md) for the rules and diagnostics.
+These attributes control discovery and source-generated registration. The source generator in the package implements the `[RegisterSlices]` and `[RegisterBehavior]` methods; a method with the wrong shape isn't implemented and is reported as error VERT007. See [Source Generation](source-generation.md) for the rules and diagnostics.
 
 | Attribute | Target | Members | Description |
 |---|---|---|---|
