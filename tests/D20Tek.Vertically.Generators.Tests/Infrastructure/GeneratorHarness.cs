@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace D20Tek.Vertically.Generators.Tests.Infrastructure;
@@ -20,6 +19,12 @@ internal static class GeneratorHarness
         """;
 
     private static readonly Lazy<MetadataReference[]> References = new(LoadReferences);
+
+    // The project's Snapshots folder, recorded at build time (see the project file).
+    private static readonly string SnapshotDirectory = typeof(GeneratorHarness).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(a => a.Key == "SnapshotDirectory")
+        .Value!;
 
     public static CSharpParseOptions ParseOptions { get; } = new(LanguageVersion.Latest);
 
@@ -125,9 +130,9 @@ internal static class GeneratorHarness
     /// Compares generated text with a checked-in snapshot under <c>Snapshots/</c>. A missing snapshot,
     /// or <c>VERTICALLY_UPDATE_SNAPSHOTS=1</c>, writes the file for review; a missing one also fails.
     /// </summary>
-    public static void VerifySnapshot(string actual, string snapshotName, [CallerFilePath] string callerPath = "")
+    public static void VerifySnapshot(string actual, string snapshotName)
     {
-        var path = Path.Combine(Path.GetDirectoryName(callerPath)!, "Snapshots", snapshotName + ".g.cs");
+        var path = Path.Combine(SnapshotDirectory, snapshotName + ".g.cs");
         var normalized = NormalizeVersion(actual).ReplaceLineEndings("\n");
         var exists = File.Exists(path);
 

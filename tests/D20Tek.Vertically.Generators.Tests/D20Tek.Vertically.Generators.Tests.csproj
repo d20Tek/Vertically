@@ -24,4 +24,11 @@
     <Compile Remove="Snapshots\**" />
     <None Include="Snapshots\**" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- CI builds map source paths to /_/, so [CallerFilePath] can't locate the snapshots there. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SnapshotDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Snapshots</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>
