@@ -10,7 +10,7 @@
     <Company>d20Tek</Company>
     <Product>D20Tek Vertically</Product>
     <Copyright>Copyright (c) 2026 d20Tek</Copyright>
-    <Description>Vertically is the vertical-slice engine for modern .NET apps. Write a slice once and run it in WebAPI, CLI, or Blazor. Commands, queries, validation, pipeline behaviors, DI, and AOT-safe with source generation [coming soon].</Description>
+    <Description>Vertically is the vertical-slice engine for modern .NET apps. Write a slice once and run it in WebAPI, CLI, or Blazor. Commands, queries, validation, pipeline behaviors, DI, and AOT-safe, with optional source-generated registration (D20Tek.Vertically.Generators).</Description>
     <PackageTags>vertical-slice;cqrs;mediator;handlers;pipeline;validation;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -196,6 +196,21 @@ public sealed class CreateProduct : IFeature
 
 Because a static class cannot implement an interface, a feature is a non-static class, though its nested `Command`, `Handler`, and `Validator` types can be anything you like. Features are discovered during assembly scanning and register themselves through the `Register` method. For AOT and trim safety, use the explicit generic registration methods shown here and avoid nested assembly scans inside `Register`.
 
+With the `D20Tek.Vertically.Generators` package installed, you can leave `Register` out. Mark the feature `partial` and the source generator writes `Register` for you, registering every handler and validator nested in it, including private ones:
+
+```csharp
+public sealed partial class CreateProduct : IFeature
+{
+	public sealed record Command(string Name, decimal Price) : ICommand<ProductResponse>;
+
+	private sealed class Validator : IValidator<Command> { /* as above */ }
+
+	private sealed class Handler : ICommandHandler<Command, ProductResponse> { /* as above */ }
+}
+```
+
+Keep a hand-written `Register` when the feature needs more than registration, such as a per-handler behavior; the generator never changes a feature that has one. See [Source Generation](source-generation.md) for the full rules.
+
 ### Paged, Sorted, and Filtered Queries
 
 List queries commonly need paging, and often sorting and filtering. The `D20Tek.Vertically.Queries.Pagination` namespace provides provider-agnostic request and result types so your query slices stay consistent.
@@ -253,7 +268,7 @@ using D20Tek.Vertically;
 
 builder.Services.AddVertically(v =>
 {
-	v.Handlers.RegisterFromAssembly(typeof(CreateProduct).Assembly);
+	v.AddApplicationSlices();             // generated; see Registering Handlers
 	v.Behaviors.AddLogging()
 			   .AddValidation()
 			   .AddExceptionToResult();
@@ -262,16 +277,28 @@ builder.Services.AddVertically(v =>
 
 ### Registering Handlers
 
-The `Handlers` builder registers handlers and validators as Scoped services in three ways:
+Handlers and validators are registered as Scoped services. There are four ways to register them:
 
-- **By assembly scanning.** `RegisterFromAssembly(assembly)` (or `RegisterFromAssemblies(...)`) scans an assembly, running any `IFeature` implementers first and then registering the remaining loose handlers and validators it finds. This is the usual choice for an application layer full of feature slices.
-- **Explicitly by type.** `AddCommandHandler<THandler>()`, `AddQueryHandler<THandler>()`, and `AddValidator<TValidator>()` register a single type. Features use these methods inside their `Register` body.
+- **With a generated method.** With the `D20Tek.Vertically.Generators` package installed, declare a `[RegisterSlices]` partial method and the source generator implements it with one typed call per feature, handler, and validator in the project. Nothing is discovered at run time, so it is trim- and AOT-safe, and a new slice is picked up without editing a list. This is the recommended choice for an application layer full of feature slices.
+- **By assembly scanning.** `RegisterFromAssembly(assembly)` (or `RegisterFromAssemblies(...)`) scans an assembly with reflection at startup, running any `IFeature` implementers first and then registering the remaining loose handlers and validators it finds. It needs no extra package, but it isn't trim- or AOT-safe.
+- **Feature by feature.** `AddFeature<TFeature>()` creates one feature and runs its `Register` method.
+- **Explicitly by type.** `AddCommandHandler<THandler, TCommand, TResult>()`, `AddQueryHandler<THandler, TQuery, TResult>()`, and `AddValidator<TValidator>()` register a single type. Features use these methods inside their `Register` body.
 
 ```csharp
-v.Handlers
-	.RegisterFromAssembly(typeof(CreateProduct).Assembly)
-	.AddValidator<PagedRequestValidator>();
+public static partial class ApplicationSlices
+{
+	[RegisterSlices]
+	public static partial IVerticallyBuilder AddApplicationSlices(this IVerticallyBuilder builder);
+}
+
+// Generated:
+v.AddApplicationSlices();
+
+// Or scanned:
+v.Handlers.RegisterFromAssembly(typeof(CreateProduct).Assembly);
 ```
+
+All of these can be combined. Each feature type runs its `Register` once per `AddVertically` call, and registering the same handler twice is ignored, so overlapping calls are safe. Mark a type `[ExcludeFromRegistration]` to keep it out of both scanning and generated methods. See [Source Generation](source-generation.md) for the generator's rules and diagnostics.
 
 ### Selecting Behaviors
 
@@ -336,7 +363,7 @@ public sealed class AuditBehavior<TRequest, TResult> : IPipelineBehavior<TReques
 }
 ```
 
-avoiding a captive-dependency bug (this is exactly how the built-in validation behavior resolves scoped validators).
+Register it globally with `v.Behaviors.Add(typeof(AuditBehavior<,>))`, per handler with `Add(typeof(AuditBehavior<,>))` inside a `ForCommand`/`ForQuery` scope, or globally without reflection through a generated `[RegisterBehavior]` method (see [Registering Custom Behaviors](#registering-custom-behaviors)). Behaviors are resolved as singletons by default. If your behavior resolves scoped services from the request scope, implement the `IScopedBehavior` marker so it is registered with a scoped lifetime instead, avoiding a captive-dependency bug (this is exactly how the built-in validation behavior resolves scoped validators).
 
 ## Trimming and Native AOT
 
@@ -344,6 +371,7 @@ D20Tek.Vertically is marked `<IsAotCompatible>true</IsAotCompatible>` and can ru
 
 | Path | APIs | Trim and AOT safe |
 |---|---|---|
+| Generated | `[RegisterSlices]` and `[RegisterBehavior]` methods, and `Register` for `partial` features (`D20Tek.Vertically.Generators` package) | Yes |
 | Typed | `AddFeature<TFeature>()`, `AddCommandHandler<THandler, TCommand, TResult>()`, `AddQueryHandler<THandler, TQuery, TResult>()`, `AddValidator<TValidator>()`, `Add<TBehavior>()` | Yes |
 | Reflection | `RegisterFromAssembly`, `RegisterFromAssemblies`, `AddCommandHandler<THandler>()`, `AddQueryHandler<THandler>()`, `Add(Type)` | No |
 
@@ -351,7 +379,7 @@ The reflection APIs are annotated with `[RequiresUnreferencedCode]` and `[Requir
 
 ### Registering Features and Handlers Explicitly
 
-Replace assembly scanning with one `AddFeature<TFeature>()` call per feature, and register each handler with the overload that names its request and result types:
+The simplest replacement for assembly scanning is a generated `[RegisterSlices]` method (see [Registering Handlers](#registering-handlers)). The generated code makes the same typed calls described here, so the result is identical. Without the generator, write those calls yourself: one `AddFeature<TFeature>()` call per feature, and each handler registered with the overload that names its request and result types:
 
 ```csharp
 public sealed class CreateProduct : IFeature
@@ -380,7 +408,23 @@ The typed overloads let Vertically compose the behavior pipeline for each handle
 
 ### Registering Custom Behaviors
 
-Open generic behaviors registered with `Add(typeof(AuditBehavior<,>))` must be closed at run time, which is not AOT safe. In a trimmed or Native AOT host, write the behavior as a closed type for a specific request and register it with `Add<TBehavior>()` inside a per-handler scope:
+Open generic behaviors registered with `Add(typeof(AuditBehavior<,>))` must be closed at run time, which is not AOT safe. With the `D20Tek.Vertically.Generators` package, declare a `[RegisterBehavior]` method instead. The generator closes the behavior over every request in the project at build time:
+
+```csharp
+public static partial class ApplicationBehaviors
+{
+	[RegisterBehavior(typeof(AuditBehavior<,>))]
+	public static partial IBehaviorRegistrationBuilder AddAudit(this IBehaviorRegistrationBuilder behaviors);
+}
+
+v.Behaviors.AddLogging()
+		   .AddAudit()
+		   .AddValidation();
+```
+
+If the behavior's generic constraints exclude a request, for example `where TRequest : ICommand<TResult>`, the generated method skips that request, so a command-only behavior can be added globally. `Add(Type)` throws for such a behavior when it meets a query. When handlers live in several projects, each project declares its own method for the behavior and the host calls them all; a request with no generated form throws at startup. See [Source Generation](source-generation.md#open-generic-behaviors-registerbehavior) for details.
+
+Without the generator, write the behavior as a closed type for a specific request and register it with `Add<TBehavior>()` inside a per-handler scope:
 
 ```csharp
 public sealed class CreateProductAudit(IAuditLog audit)

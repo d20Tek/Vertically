@@ -5,6 +5,46 @@ All notable changes to D20Tek.Vertically are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0]
+
+### Added
+
+- New `D20Tek.Vertically.Generators` package: a source generator and analyzer that writes slice
+  registration at compile time with the typed, reflection-free registration methods. Install it with the
+  same version as `D20Tek.Vertically` in every project that declares slices. See
+  [Source Generation](docs/source-generation.md).
+  - `[RegisterSlices]` partial methods on `IVerticallyBuilder` are implemented to register every feature,
+    handler, and validator in the project, or in one namespace with `Namespace = "..."`.
+  - `partial` features that don't declare `Register` get a generated one that registers every handler
+    and validator nested in them, including private ones.
+  - `[RegisterBehavior(typeof(X<,>))]` partial methods on `IBehaviorRegistrationBuilder` add an open
+    generic behavior closed per request at build time, so it is trim- and AOT-safe. Requests the
+    behavior's constraints exclude are skipped, so a command-only behavior can be global.
+  - Analyzer diagnostics `VERT001` to `VERT012` for duplicate handlers, types registration can't find
+    or name, features without a public parameterless constructor, nested types a `Register` method misses,
+    misdeclared generated methods, and reflection-based registration a generated method could replace.
+- `RegisterSlicesAttribute`, `RegisterBehaviorAttribute`, and `ExcludeFromRegistrationAttribute` in
+  `D20Tek.Vertically`.
+- `GeneratedRegistrations` and `GeneratedBehaviorMap` in `D20Tek.Vertically.Registration`, the entry
+  points generated code calls. They are hidden from IntelliSense and not meant to be called directly.
+- `samples/AotCli` registers through generated methods, with a generated `Register` for `CountWords` and a
+  command-only open generic `AuditBehavior<,>`. CI now publishes and runs it as Native AOT on Linux, and
+  publishes `IssueTracker.WebAot` trimmed.
+
+### Changed
+
+- Each feature type runs its `Register` method once per `AddVertically` call. Adding a feature again,
+  through `AddFeature<TFeature>()`, assembly scanning, or a generated method, is ignored, so per-handler
+  behaviors a feature adds are no longer applied twice when registration paths overlap.
+- `RegisterFromAssembly` and `RegisterFromAssemblies` skip types marked `[ExcludeFromRegistration]` and
+  the types nested in them.
+- `RegistrationSource.Generated` is now used, for registrations made directly by a generated method.
+- If an open generic behavior is added with `Add(Type)`, or a built-in behavior with its own method, as
+  well as through a generated method, the non-generated version covers every request and is used.
+- The IssueTracker features are `partial` with generated `Register` methods (except `CreateIssue`, which
+  adds a per-handler behavior), and `AddIssueTrackerApplicationTyped` registers through a generated
+  `[RegisterSlices]` method.
+
 ## [0.9.7]
 
 ### Changed

@@ -10,6 +10,7 @@ This is the API reference hub for D20Tek.Vertically. Because the library has a l
 | [Registration](api-reference-registration.md) | `Microsoft.Extensions.DependencyInjection`, `D20Tek.Vertically.Registration` | The `AddVertically` entry point and the fluent builders for registering handlers, validators, and behaviors. |
 | [Pipeline and Behaviors](api-reference-behaviors.md) | `D20Tek.Vertically.Pipeline`, `D20Tek.Vertically.Behaviors` | The pipeline behavior contracts and the built-in logging, timing, validation, and exception-to-result behaviors. |
 | [Queries: Pagination, Sorting, and Filtering](api-reference-queries.md) | `D20Tek.Vertically.Queries.Pagination` | The paged request and result types, sort expressions, the filter tree, and their request validators. |
+| [Source Generation](source-generation.md) | `D20Tek.Vertically`, `D20Tek.Vertically.Registration` | The `[RegisterSlices]`, `[RegisterBehavior]`, and `[ExcludeFromRegistration]` attributes, generated `Register` methods for partial features, and the `VERT` analyzer diagnostics from the `D20Tek.Vertically.Generators` package. |
 
 ## Conventions
 

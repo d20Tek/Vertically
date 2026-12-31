@@ -16,7 +16,7 @@
     <Company>d20Tek</Company>
     <Product>D20Tek Vertically</Product>
     <Copyright>Copyright (c) 2026 d20Tek</Copyright>
-    <Description>Source generator and analyzer for D20Tek.Vertically. Registers features, handlers, and validators at compile time with typed, reflection-free calls, writes Register for partial features, and reports slices that registration would miss. Install it alongside D20Tek.Vertically, with the same version, in every project that declares slices.</Description>
+    <Description>Source generator and analyzer for D20Tek.Vertically. Registers features, handlers, and validators at compile time with typed, reflection-free calls, writes Register for partial features, closes open generic behaviors per request for trim- and AOT-safe hosts, and reports slices that registration would miss. Install it alongside D20Tek.Vertically, with the same version, in every project that declares slices.</Description>
     <PackageTags>vertical-slice;cqrs;handlers;source-generator;analyzer;aot;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

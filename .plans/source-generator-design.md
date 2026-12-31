@@ -1,6 +1,6 @@
 # D20Tek.Vertically — Source Generator Design & Plan
 
-> Status: Proposed, prototype proven, pending approval
+> Status: Implemented for release 0.10.0 (steps 1 to 8)
 > Scope: Add `D20Tek.Vertically.Generators`, an analyzer package that writes feature, handler, validator and
 > open generic behavior registrations at compile time. Add the small core seam it needs.
 > Constraint: Low-magic and explicit-first. Generated code calls the same typed registration methods a person
@@ -603,6 +603,22 @@ Convert the IssueTracker slices to partial features, but leave `PrintMessage` in
 - `AnalyzerReleases.Unshipped.md`: move every rule to `AnalyzerReleases.Shipped.md` under the release version.
 - The release workflow packs both packages with one version and pushes `D20Tek.*.nupkg` without changes, as step 5
   confirmed.
+
+**Step 8 results.**
+- The release version is 0.10.0, still before 1.0 as open question 1 recommends.
+- Docs: `docs/source-generation.md` is new. The API reference gained the hub row, the three attributes in the core
+  reference, the `Generated` row, `GeneratedRegistrations`, and notes that features run once and that scanning honors
+  `[ExcludeFromRegistration]`. The getting-started guide, the introduction and the README show the generated form
+  first. The getting-started guide had lost part of a paragraph on registering custom behaviors in an earlier change,
+  and "three ways" to register handlers listed two; both are fixed.
+- Both package descriptions and the generator's package README cover `[RegisterBehavior]`. The changelog has one
+  0.10.0 entry, and every VERT rule moved to `AnalyzerReleases.Shipped.md` under `Release 0.10.0`.
+- Checked with the release workflow's commands at `-p:Version=0.10.0`: the Release build and all 366 tests pass,
+  and both packages pack at 0.10.0 with the expected contents. A new console project installed both from a local
+  feed, with warnings as errors and the AOT analyzers on, and ran a generated `[RegisterSlices]` method, generated
+  `Register` methods, and a command-only `[RegisterBehavior]` behavior that skipped the query.
+- Releasing needs the branch merged to `main` and pushed, then a `v0.10.0` tag pushed: the workflow refuses a tag
+  whose commit isn't on `origin/main`.
 
 ## 15. Rules for whoever builds this
 
