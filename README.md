@@ -74,7 +74,7 @@ It gives .NET developers a first-class, standard way to build feature-focused ap
 - **Flexible behavior placement**: Add behaviors as innermost or outermost, or relative to an existing behavior, to control pipeline ordering precisely.
 - **Pagination, sorting, and filtering**: Use built-in paged request types, sort expressions, and a composable filter model to build consistent query endpoints.
 - **Dependency-injection friendly**: Register everything through a single `AddVertically` entry point with a generated registration method or assembly scanning, and per-handler behavior configuration.
-- **Compile-time registration**: The optional `D20Tek.Vertically.Generators` package writes registration at compile time with typed, reflection-free calls: every slice in a project, each partial feature's `Register`, and open generic behaviors closed per request. Its analyzer reports slices that registration would miss, and hosts registered this way can be fully trimmed and published as Native AOT.
+- **Compile-time registration**: The package's source generator writes registration at compile time with typed, reflection-free calls: every slice in a project, each partial feature's `Register`, and open generic behaviors closed per request. Its analyzer reports slices that registration would miss, and hosts registered this way can be fully trimmed and published as Native AOT. Both stay silent in projects that don't use them.
 - **Lightweight and focused**: Minimal dependencies beyond D20Tek.Functional and the standard Microsoft.Extensions abstractions.
 
 ## Supported Platforms
@@ -100,11 +100,7 @@ Or via the NuGet Package Manager in Visual Studio:
 Install-Package D20Tek.Vertically
 ```
 
-To have registration written at compile time, also install the source generator, with the same version, in every project that declares slices. It is a development dependency and adds nothing to your output:
-
-```bash
-dotnet add package D20Tek.Vertically.Generators
-```
+The package includes a source generator and analyzer that write registration at compile time. They only run for projects that use them, through a `[RegisterSlices]` or `[RegisterBehavior]` method or a `partial` feature, and add nothing to your output. See [Source Generation](docs/source-generation.md#turning-it-on).
 
 ## Quick Start Guide
 
@@ -144,7 +140,7 @@ public sealed partial class CreateProduct : IFeature
 public sealed record ProductResponse(Guid Id, string Name, decimal Price);
 ```
 
-Without the generator package, drop `partial` and write `Register` yourself:
+To register by hand instead, drop `partial` and write `Register` yourself:
 
 ```csharp
 public void Register(IVerticallyBuilder builder) =>
@@ -235,7 +231,7 @@ A lightweight issue tracker whose Application and Persistence layers (EF Core wi
 A minimal console application that validates Vertically under full trimming and Native AOT publishing. It has no runtime dependencies beyond Vertically and `Microsoft.Extensions.DependencyInjection` (the source generator runs only at compile time), and defines two features:
 
 - `PrintMessage` has a validator, a handler, and a closed custom pipeline behavior. Its hand-written `Register` uses the typed `AddCommandHandler<THandler, TCommand, TResult>()` overload and `Add<TBehavior>()`.
-- `CountWords` is a `partial` feature with a private validator and handler. The D20Tek.Vertically.Generators source generator writes its `Register`.
+- `CountWords` is a `partial` feature with a private validator and handler. The source generator writes its `Register`.
 - A `[RegisterSlices]` method, `AddAotCliSlices()`, is implemented by the generator with one typed `AddFeature<TFeature>()` call per feature, so no reflection-based composition is used.
 - A `[RegisterBehavior]` method, `AddAudit()`, adds the open generic `AuditBehavior<,>` as a global behavior. The generator closes it over each request at build time instead of calling `MakeGenericType` at startup, and because its constraint limits it to commands, it wraps `PrintMessage` and skips `CountWords`.
 - Enables `ValidateOnBuild` and `ValidateScopes` on the service provider.

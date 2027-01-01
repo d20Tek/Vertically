@@ -5,7 +5,22 @@ All notable changes to D20Tek.Vertically are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.10.0]
+## [0.10.2]
+
+### Changed
+
+- The source generator and analyzer now ship inside the `D20Tek.Vertically` package, so generated
+  registration needs no second package and can't drift out of step with core. The
+  `D20Tek.Vertically.Generators` package is deprecated; remove its reference when you upgrade. See
+  [Source Generation](docs/source-generation.md#turning-it-on).
+- Generated registration and its diagnostics are opt-in per project. A project gets generated code and
+  `VERT` diagnostics only if it has a `[RegisterSlices]` method, a `[RegisterBehavior]` method, or a
+  `partial` feature without `Register`. Otherwise it sees only `VERT010` (Info), so projects that scan
+  or register by hand build as before, including with `TreatWarningsAsErrors`.
+- `VERT004` and `VERT005` are now reported at compilation end, so in the IDE they appear on build or with
+  full solution analysis rather than as you type.
+
+## [0.10.1]
 
 ### Added
 

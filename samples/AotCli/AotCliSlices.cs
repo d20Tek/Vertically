@@ -7,7 +7,7 @@ namespace AotCli;
 public static partial class AotCliSlices
 {
     /// <summary>
-    /// Implemented by the D20Tek.Vertically.Generators source generator with one typed
+    /// Implemented by the source generator that ships in D20Tek.Vertically, with one typed
     /// <c>AddFeature&lt;TFeature&gt;()</c> call per feature, so it is trim- and native AOT-compatible.
     /// <see cref="PrintMessage"/> keeps its hand-written <c>Register</c> because it adds a
     /// per-handler behavior; <see cref="CountWords"/> gets a generated one.

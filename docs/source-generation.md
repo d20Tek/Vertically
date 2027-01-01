@@ -1,14 +1,14 @@
 # Source Generation
 
-The `D20Tek.Vertically.Generators` package writes slice registration at compile time. The generated code calls the same typed registration methods you would write by hand, so it needs no reflection, produces no trim or AOT warnings, and can be read with Go To Definition. It replaces three hand-kept lists: the `AddFeature<TFeature>()` calls in a host, the `Register` body of each feature, and the per-request closed types an AOT host needs for an open generic behavior.
+`D20Tek.Vertically` includes a source generator that writes slice registration at compile time. The generated code calls the same typed registration methods you would write by hand, so it needs no reflection, produces no trim or AOT warnings, and can be read with Go To Definition. It replaces three hand-kept lists: the `AddFeature<TFeature>()` calls in a host, the `Register` body of each feature, and the per-request closed types an AOT host needs for an open generic behavior.
 
-The package also contains an analyzer that reports slices registration would miss or reject, with the `VERT` diagnostics listed [below](#diagnostics).
+The package also includes an analyzer that reports slices registration would miss or reject, with the `VERT` diagnostics listed [below](#diagnostics).
 
 See the [API Reference hub](api-reference.md) for the attribute and builder reference.
 
 ## Table of Contents
 
-- [Installation](#installation)
+- [Turning It On](#turning-it-on)
 - [Registering Every Slice: RegisterSlices](#registering-every-slice-registerslices)
 - [Generated Register for Partial Features](#generated-register-for-partial-features)
 - [Keeping Types Out: ExcludeFromRegistration](#keeping-types-out-excludefromregistration)
@@ -16,20 +16,25 @@ See the [API Reference hub](api-reference.md) for the attribute and builder refe
 - [How Generated Registration Matches Assembly Scanning](#how-generated-registration-matches-assembly-scanning)
 - [Diagnostics](#diagnostics)
 
-## Installation
+## Turning It On
 
-Install the generator next to `D20Tek.Vertically`, with the same version, in every project that declares slices:
+There is nothing extra to install: the generator and analyzer come with the `D20Tek.Vertically` package. They stay out of the way until a project asks for generated registration. A project opts in when it has any of:
 
-```shell
-dotnet add package D20Tek.Vertically
-dotnet add package D20Tek.Vertically.Generators
+- a `[RegisterSlices]` method;
+- a `[RegisterBehavior]` method;
+- a `partial` feature with no `Register` method.
+
+Each of these produces its own generated code, and any one of them turns on the [diagnostics](#diagnostics) for the whole project. A project with none of them gets no generated code and no diagnostics except VERT010, an Info message that points out where a generated method could replace reflection-based registration. So projects that scan assemblies or register by hand build exactly as before, even with `TreatWarningsAsErrors`.
+
+The package's analyzers reach every project that references `D20Tek.Vertically`, including hosts that reference your application project. Each project generates for its own slices only, and only if it opts in itself. Handlers are usually `internal`, so another assembly couldn't name them anyway. A host calls the generated method of each project it uses.
+
+If you reference the `D20Tek.Vertically` project from source rather than the package, as this repository's samples do, add the generator yourself, because a project reference doesn't pass analyzers on:
+
+```xml
+<ProjectReference Include="path/to/D20Tek.Vertically.Generators.csproj"
+                  OutputItemType="Analyzer"
+                  ReferenceOutputAssembly="false" />
 ```
-
-`dotnet add package` marks the generator `PrivateAssets="all"`, so it doesn't flow to projects that reference yours. NuGet doesn't pass analyzers through project references either, so a host that references your application project doesn't need the generator unless it declares slices of its own.
-
-Each project generates for its own slices only. Handlers are usually `internal`, so another assembly couldn't name them anyway. A host calls the generated method of each project it uses.
-
-If the package is missing, the build fails rather than silently dropping registrations: an unimplemented `[RegisterSlices]` or `[RegisterBehavior]` method is error CS8795, and a partial feature with no `Register` is error CS0535.
 
 ## Registering Every Slice: RegisterSlices
 
@@ -75,7 +80,7 @@ partial class ApplicationSlices
 
 **The method's shape.** It must be a `static partial` method with no body, it can't be generic, and it must take a single `IVerticallyBuilder` parameter and return that type. You choose its name, its accessibility, and whether it is an extension method. Its containing types must be `partial` and can't be generic. A method with the wrong shape is not implemented, and VERT007 says why.
 
-The method must return the builder. C# removes calls to a `void` partial method that has no implementation, so with a `void` method a missing generator would make every registration disappear without an error.
+The method must return the builder. C# removes calls to a `void` partial method that has no implementation, so with a `void` method, a build where the generator didn't run would make every registration disappear without an error. With a return type, an unimplemented method is error CS8795.
 
 **What it registers.** Features come first, each through `AddFeature<TFeature>()`, followed by the handlers and validators that no feature contains. A class with several contracts gets one call per contract. Each group is sorted by full type name, so the output is the same on every machine. Types nested in a feature are left to that feature's `Register`.
 
@@ -188,21 +193,21 @@ The order isn't observable in the resulting services, because the behaviors a fe
 
 ## Diagnostics
 
-All IDs use the category `Vertically`. Warnings break builds that use `TreatWarningsAsErrors`; configure severities in `.editorconfig` as for any analyzer.
+All IDs use the category `Vertically`. Except for VERT010, they are reported only in projects that [opt in](#turning-it-on) to generated registration. Warnings break builds that use `TreatWarningsAsErrors`; configure severities in `.editorconfig` as for any analyzer.
 
 | ID | Severity | Reports | Fix |
 |---|---|---|---|
 | VERT001 | Warning | Two handlers implement the same request and result. Registration throws at startup. | Remove one, or mark the alternatives `[ExcludeFromRegistration]`. |
 | VERT002 | Warning | Generated code can't name a loose handler or validator, or a request or result a `[RegisterBehavior]` map needs, because it is private or file-local. | Make the types internal or public, or exclude the type. |
 | VERT003 | Warning | A feature, handler, or validator only inherits its contract, so `[RegisterSlices]` doesn't find it. | Repeat the interface in the class's own base list. |
-| VERT004 | Error | A feature has no public parameterless constructor, so no registration path can create it. Reported with or without the generator methods. | Add the constructor. |
+| VERT004 | Error | A feature has no public parameterless constructor, so no registration path can create it. | Add the constructor. |
 | VERT005 | Warning | A handler or validator nested in a feature is never registered: a hand-written `Register` doesn't mention it, or the generated one can't access it. | Register it, make it accessible, or exclude it. |
 | VERT006 | Info | A command or query has no handler in this project. | Usually expected when handlers live in another project. |
 | VERT007 | Error | A `[RegisterSlices]` or `[RegisterBehavior]` method, or its behavior type, has the wrong shape, so it isn't implemented. | Follow the reason in the message. |
 | VERT008 | Warning | A partial feature with a generated `Register` has no nested handlers or validators. | Add them, or write `Register` by hand. |
 | VERT009 | Warning | A `[RegisterSlices]` namespace filter matches nothing the method can register. | Correct the namespace. |
-| VERT010 | Info | `RegisterFromAssembly` scans this project (`typeof(T).Assembly`), or `Behaviors.Add(typeof(X<,>))` adds a behavior the generator could close. | Use a `[RegisterSlices]` or `[RegisterBehavior]` method. |
+| VERT010 | Info | `RegisterFromAssembly` scans this project (`typeof(T).Assembly`), or `Behaviors.Add(typeof(X<,>))` adds a behavior the generator could close. Reported whether or not the project opts in. | Use a `[RegisterSlices]` or `[RegisterBehavior]` method. |
 | VERT011 | Warning | A slice type, or a type its contract names, is `[Obsolete]`, so generated registration leaves it out rather than produce obsolete warnings in generated code. | Register it by hand, or exclude it. |
 | VERT012 | Warning | A partial feature with no `Register` is nested in a type that isn't `partial`, so `Register` can't be generated. | Make the containing types `partial`. |
 
-VERT002, VERT003, VERT009, and VERT011 only apply in projects that declare a `[RegisterSlices]` or `[RegisterBehavior]` method, and for `[RegisterSlices]` only to types inside its namespace. VERT001, 002, 003, 006, 009, and 011 need the whole project, so they appear on build and with full solution analysis in the IDE rather than as you type.
+VERT002, VERT003, VERT009, and VERT011 only apply in projects that declare a `[RegisterSlices]` or `[RegisterBehavior]` method, and for `[RegisterSlices]` only to types inside its namespace. VERT001 to VERT006, VERT009, and VERT011 need the whole project, or wait until it is known whether the project opts in, so they appear on build and with full solution analysis in the IDE rather than as you type.

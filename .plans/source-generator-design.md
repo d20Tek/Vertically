@@ -1,6 +1,6 @@
 # D20Tek.Vertically — Source Generator Design & Plan
 
-> Status: Implemented for release 0.10.0 (steps 1 to 8)
+> Status: Implemented for release 0.10.0 (steps 1 to 8). Packaging (section 3.7) superseded by `v1-release-plan.md`, item 1.
 > Scope: Add `D20Tek.Vertically.Generators`, an analyzer package that writes feature, handler, validator and
 > open generic behavior registrations at compile time. Add the small core seam it needs.
 > Constraint: Low-magic and explicit-first. Generated code calls the same typed registration methods a person
@@ -141,6 +141,10 @@ builder.Behaviors.AddLogging().AddRetry().AddValidation();   // order is still t
   `TreatWarningsAsErrors`. Attributes in core avoid duplicate internal copies when projects share internals.
 - **Note:** NuGet doesn't pass analyzers through project references by default. Every project that declares
   slices needs its own `PackageReference`. Forgetting is a compile error, per 3.2 and 3.3.
+- **Superseded** by item 1 of `v1-release-plan.md`: the generator and analyzer now ship inside
+  `D20Tek.Vertically`, and the separate package is deprecated. The warning concern above is met by making both
+  opt-in per project: nothing is generated or reported, except VERT010, unless the project has a
+  `[RegisterSlices]` or `[RegisterBehavior]` method or a partial feature without `Register`.
 
 ### 3.8 Diagnostics come from an analyzer, not the generator
 - **Decision:** One assembly, two classes: the generator emits code, a `DiagnosticAnalyzer` reports problems.
@@ -651,7 +655,7 @@ Convert the IssueTracker slices to partial features, but leave `PrintMessage` in
 | Open generic behaviors | `[RegisterBehavior]`, closed per request at build time, step 7 |
 | Releases | One, after step 8; prereleases allowed before it |
 | Unfit requests | `Skip` when constraints exclude them; throw when nothing was generated |
-| Package | Separate `D20Tek.Vertically.Generators`, same version as core |
+| Package | Separate `D20Tek.Vertically.Generators`, same version as core. Superseded: bundled into core, opt-in per project (`v1-release-plan.md`, item 1) |
 | Attributes | In core |
 | Diagnostics | Analyzer, not generator |
 | Roslyn | Pinned to 4.12.0 |

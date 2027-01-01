@@ -31,7 +31,7 @@ public static partial class ApplicationServiceCollectionExtensions
 
     /// <summary>
     /// Registers the Issue Tracker Application layer without assembly scanning. The
-    /// D20Tek.Vertically.Generators source generator implements <see cref="AddApplicationSlices"/>
+    /// source generator in D20Tek.Vertically implements <see cref="AddApplicationSlices"/>
     /// with one typed <c>AddFeature&lt;TFeature&gt;()</c> call per feature, and the features register
     /// their handlers with the typed overloads, so this path is trim- and native AOT-compatible.
     /// Hosts supply their pipeline behaviors via <paramref name="configureBehaviors"/>.

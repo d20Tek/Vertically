@@ -5,7 +5,7 @@ namespace AotCli;
 
 /// <summary>
 /// Vertical slice that counts the words in a message. The feature is <c>partial</c> and has no
-/// <c>Register</c> method: the D20Tek.Vertically.Generators source generator writes it, registering
+/// <c>Register</c> method: the source generator in D20Tek.Vertically writes it, registering
 /// the private handler and validator with typed calls that need no reflection under native AOT.
 /// </summary>
 public sealed partial class CountWords : IFeature
